@@ -1,6 +1,26 @@
-#include <utils/hello.h>
+#include "../include/main.h"
 
-int main(int argc, char* argv[]) {
-    saludar("query_control");
+int main(int argc, char** argv) {
+
+    inicializarQueryControl();
+    
+    if (argc != 4) {
+        fprintf(stderr, "Uso: %s <archivo_config> <archivo_query> <prioridad>\n", argv[0]);
+        exit(EXIT_FAILURE);
+    }
+
+    char* archivo_config = argv[1];
+    char* archivo_query = argv[2];
+    int prioridad = atoi(argv[3]);
+
+    // Logeo lo que se manda
+    log_debug(query_control_logger, "archivo_config: %s", archivo_config);
+    log_debug(query_control_logger, "archivo_query: %s", archivo_query);
+    log_debug(query_control_logger, "prioridad: %i", prioridad);
+
+    iniciar_conexion_con_master(archivo_config, archivo_query, prioridad);
+
+    terminar_programa();
+
     return 0;
 }
