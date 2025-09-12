@@ -14,8 +14,8 @@ int main(int argc, char **argv)
     char* archivo_config = strdup(argv[1]);
     char* worker_id = strdup(argv[2]);
 
-    log_info(worker_logger, "Iniciando Worker con archivo de configuracion: %s", archivo_config);
-    log_info(worker_logger, "Iniciando Worker con ID: %s", worker_id);
+    log_debug(worker_logger, "Iniciando Worker con archivo de configuracion: %s", archivo_config);
+    log_debug(worker_logger, "Iniciando Worker con ID: %s", worker_id);
 
     iniciar_conexiones_iniciales(worker_id);
 

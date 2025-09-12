@@ -39,7 +39,7 @@ void inicializar_configs()
 
 void conectar_a_master(char *ip, char *puerto, int *fd_destino)
 {
-    log_info(worker_logger, "Conectando Worker con Master (IP: %s, Puerto: %s)", ip, puerto);
+    log_info(worker_logger, "Conectando Worker con Master (Puerto: %s)", puerto);
     *fd_destino = crear_conexion(ip, puerto);
     if (*fd_destino == -1)
     {
@@ -51,7 +51,7 @@ void conectar_a_master(char *ip, char *puerto, int *fd_destino)
 
 void conectar_a_storage(char *ip, char *puerto, int *fd_destino)
 {
-    log_info(worker_logger, "Conectando Worker con Storage (IP: %s, Puerto: %s)", ip, puerto);
+    log_info(worker_logger, "Conectando Worker con Storage (Puerto: %s)", puerto);
     *fd_destino = crear_conexion(ip, puerto);
     if (*fd_destino == -1)
     {
@@ -94,13 +94,13 @@ void recibir_handshake(int socket_fd, char *modulo)
 
 void iniciar_conexiones_iniciales(char *worker_id)
 {
-    conectar_a_master(ip_master, puerto_master, &fd_conexion_master);
-    enviar_handshake_worker_master(fd_conexion_master, worker_id);
-    recibir_handshake(fd_conexion_master, "Master");
-
     conectar_a_storage(ip_storage, puerto_storage, &fd_conexion_storage);
     enviar_handshake_worker_storage(fd_conexion_storage, worker_id);
     recibir_handshake(fd_conexion_storage, "Storage");
+
+    conectar_a_master(ip_master, puerto_master, &fd_conexion_master);
+    enviar_handshake_worker_master(fd_conexion_master, worker_id);
+    recibir_handshake(fd_conexion_master, "Master");
 }
 
 void terminar_programa()
