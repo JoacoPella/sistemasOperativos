@@ -1,0 +1,20 @@
+#ifndef INICIALIZAR_WORKER_H_
+#define INICIALIZAR_WORKER_H_
+
+#include "gestor_worker.h"
+
+//===========================
+//==== HEADERS FUNCIONES ====
+//===========================
+void inicializar_worker();
+void inicializar_logs();
+void inicializar_configs();
+void conectar_a_master(char *ip, char *puerto, int *fd_destino);
+void conectar_a_storage(char *ip, char *puerto, int *fd_destino);
+void enviar_handshake_worker_master(int socket_fd, char *worker_id);
+void enviar_handshake_worker_storage(int socket_fd, char *worker_id);
+void recibir_handshake(int socket_fd, char *modulo);
+void iniciar_conexiones_iniciales(char *worker_id);
+void terminar_programa();
+
+#endif

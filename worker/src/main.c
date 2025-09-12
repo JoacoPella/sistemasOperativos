@@ -1,6 +1,22 @@
-#include <utils/hello.h>
+#include "../include/main.h"
 
-int main(int argc, char* argv[]) {
-    saludar("worker");
+int main(int argc, char **argv)
+{
+    inicializar_worker();
+
+    if (argc < 2)
+    {
+        log_error(worker_logger, "No se ingresaron todos los parametros del main");
+        terminar_programa();
+        return EXIT_FAILURE;
+    }
+
+    char* worker_id = strdup(argv[1]);
+
+    log_debug(worker_logger, "Iniciando Worker con ID: %s", worker_id);
+    iniciar_conexiones_iniciales(worker_id);
+
+    terminar_programa();
+
     return 0;
 }

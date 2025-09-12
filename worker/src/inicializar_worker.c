@@ -1,0 +1,113 @@
+#include "../include/inicializar_worker.h"
+
+void inicializar_worker()
+{
+    inicializar_configs();
+    inicializar_logs();
+}
+
+void inicializar_logs()
+{
+    worker_logger = log_create("worker_logger.log", "worker_logger.log", true, log_level);
+    if (worker_logger == NULL)
+    {
+        log_error(worker_logger, "Ocurrió un error con el worker_logger");
+        exit(EXIT_FAILURE);
+    }
+}
+
+void inicializar_configs()
+{
+    worker_config = config_create("worker.config");
+
+    if (worker_config == NULL)
+    {
+        log_error(worker_logger, "Ocurrio un error con las configs");
+        exit(EXIT_FAILURE);
+    }
+
+    ip_master = config_get_string_value(worker_config, "IP_MASTER");
+    puerto_master = config_get_string_value(worker_config, "PUERTO_MASTER");
+    ip_storage = config_get_string_value(worker_config, "IP_STORAGE");
+    puerto_storage = config_get_string_value(worker_config, "PUERTO_STORAGE");
+    tam_memoria = config_get_int_value(worker_config, "TAM_MEMORIA");
+    retardo_memoria = config_get_int_value(worker_config, "RETARDO_MEMORIA");
+    algoritmo_reemplazo = config_get_string_value(worker_config, "ALGORITMO_REEMPLAZO");
+    path_query = config_get_string_value(worker_config, "PATH_QUERIES");
+    log_level = parse_log_level(config_get_string_value(worker_config, "LOG_LEVEL"));
+}
+
+void conectar_a_master(char *ip, char *puerto, int *fd_destino)
+{
+    log_info(worker_logger, "Conectando Worker con Master (IP: %s, Puerto: %s)", ip, puerto);
+    *fd_destino = crear_conexion(ip, puerto);
+    if (*fd_destino == -1)
+    {
+        log_error(worker_logger, "Error conectando con Master");
+        exit(EXIT_FAILURE);
+    }
+    log_info(worker_logger, "Conexión con Master establecida (fd: %d)", *fd_destino);
+}
+
+void conectar_a_storage(char *ip, char *puerto, int *fd_destino)
+{
+    log_info(worker_logger, "Conectando Worker con Storage (IP: %s, Puerto: %s)", ip, puerto);
+    *fd_destino = crear_conexion(ip, puerto);
+    if (*fd_destino == -1)
+    {
+        log_error(worker_logger, "Error conectando con Storage");
+        exit(EXIT_FAILURE);
+    }
+    log_info(worker_logger, "Conexión con Storage establecida (fd: %d)", *fd_destino);
+}
+
+void enviar_handshake_worker_master(int socket_fd, char *worker_id)
+{
+    op_code handshake = HANDSHAKE_WORKER;
+    log_debug(worker_logger, "Iniciando handshake con Master (ID: %s)", worker_id);
+    enviar_operacion(socket_fd, handshake);
+    enviar_string(socket_fd, worker_logger, worker_id);
+}
+
+void enviar_handshake_worker_storage(int socket_fd, char *worker_id)
+{
+    op_code handshake = HANDSHAKE_STORAGE;
+    log_debug(worker_logger, "Iniciando handshake con Storage (ID: %s)", worker_id);
+    enviar_operacion(socket_fd, handshake);
+    enviar_string(socket_fd, worker_logger, worker_id);
+}
+
+void recibir_handshake(int socket_fd, char *modulo)
+{
+    op_code result = recibir_operacion(socket_fd);
+    if (result == HANDSHAKE_OK)
+    {
+        log_info(worker_logger, "Handshake con %s completado", modulo);
+    }
+    else
+    {
+        log_error(worker_logger, "Handshake rechazado por %s", modulo);
+        close(socket_fd);
+        exit(EXIT_FAILURE);
+    }
+}
+
+void iniciar_conexiones_iniciales(char *worker_id)
+{
+    conectar_a_master(ip_master, puerto_master, &fd_conexion_master);
+    enviar_handshake_worker_master(fd_conexion_master, worker_id);
+    recibir_handshake(fd_conexion_master, "Master");
+
+    conectar_a_storage(ip_storage, puerto_storage, &fd_conexion_storage);
+    enviar_handshake_worker_storage(fd_conexion_storage, worker_id);
+    recibir_handshake(fd_conexion_storage, "Storage");
+}
+
+void terminar_programa()
+{
+
+    config_destroy(worker_config);
+    log_destroy(worker_logger);
+    liberar_conexion(fd_conexion_master);
+    liberar_conexion(fd_conexion_storage);
+}
