@@ -18,6 +18,7 @@ int main(int argc, char **argv)
     log_debug(worker_logger, "Iniciando Worker con ID: %s", worker_id);
 
     iniciar_conexiones_iniciales(worker_id);
+    esperar_instrucciones_master();
 
     terminar_programa();
 

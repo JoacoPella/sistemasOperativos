@@ -103,6 +103,49 @@ void iniciar_conexiones_iniciales(char *worker_id)
     recibir_handshake(fd_conexion_master, "Master");
 }
 
+void esperar_instrucciones_master()
+{
+    while (1)
+    {
+        op_code operacion = recibir_operacion(fd_conexion_master);
+        if (operacion <= 0)
+        {
+            log_error(worker_logger, "Desconexion o error con Master");
+            break;
+        }
+        if (operacion == ASIGNAR_QUERY)
+        { 
+            current_query_id = recibir_entero(fd_conexion_master, worker_logger);
+            char *relative_path = recibir_string(fd_conexion_master, worker_logger);
+            pc = recibir_entero(fd_conexion_master, worker_logger);
+
+            char *full_path = string_new();
+            string_append_with_format(&full_path, "%s/%s", path_query, relative_path);
+            log_info(worker_logger, "## Query %d: Se recibe la Query. El path de operaciones es: %s", current_query_id, full_path);
+
+            instrucciones = cargar_instrucciones(full_path);
+            if (instrucciones == NULL || list_is_empty(instrucciones))
+            {
+                log_error(worker_logger, "Error cargando instrucciones");
+                // Enviar error a Master (agregá en Paso 3)
+                free(full_path);
+                free(relative_path);
+                continue;
+            }
+
+            run_query_cycle(); // Llamada al ciclo (de query_cycle.c)
+
+            list_destroy_and_destroy_elements(instrucciones, (void *)free);
+            free(full_path);
+            free(relative_path);
+        }
+        else
+        {
+            log_warning(worker_logger, "Operacion desconocida de Master: %d", operacion);
+        }
+    }
+}
+
 void terminar_programa()
 {
 

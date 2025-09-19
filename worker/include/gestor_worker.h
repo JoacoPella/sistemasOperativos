@@ -22,4 +22,23 @@ extern t_log_level log_level;
 extern t_log* worker_logger;
 extern t_config* worker_config;
 
+t_list* instrucciones;
+int pc; 
+int current_query_id;
+//=========================
+//== ENUM INSTRUCCIONES  ==
+//=========================
+typedef enum {
+    CREATE, 
+    TRUNCATE, 
+    WRITE, 
+    READ, 
+    TAG, 
+    COMMIT, 
+    FLUSH, 
+    DELETE, 
+    END_OP, 
+    INVALID
+} t_opcode;
+
 #endif

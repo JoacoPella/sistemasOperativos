@@ -36,7 +36,10 @@ typedef enum
     HANDSHAKE_WORKER,
     HANDSHAKE_STORAGE,
     HANDSHAKE_OK,
-    HANDSHAKE_ERROR
+    HANDSHAKE_ERROR,
+
+    //op_code compartido entre MASTER y WORKER 
+    ASIGNAR_QUERY
    
 }op_code;
 

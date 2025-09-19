@@ -16,5 +16,6 @@ void enviar_handshake_worker_storage(int socket_fd, char *worker_id);
 void recibir_handshake(int socket_fd, char *modulo);
 void iniciar_conexiones_iniciales(char *worker_id);
 void terminar_programa();
+void esperar_instrucciones_master();
 
 #endif
