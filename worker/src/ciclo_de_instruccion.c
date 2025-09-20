@@ -84,7 +84,7 @@ t_opcode parse_opcode(char *linea)
     return INVALID;
 }
 
-// Parse params (maneja contenido de WRITE con espacios)
+// Parse params (
 char **parse_params(char *linea, int *param_count)
 {
     *param_count = 0;
@@ -158,20 +158,20 @@ void execute_end_op(char **params, int param_count)
     usleep(retardo_memoria * 1000);
 }
 
-// Ciclo fetch-execute
+// Ciclo de instrucción principal
 void run_query_cycle()
 {
-    while (pc < list_size(instrucciones))
+    while (pc < list_size(instrucciones) && !contexto->interrupcion)
     {
         char *linea = (char *)list_get(instrucciones, pc);
-        char *opcode_str = strtok(strdup(linea), " "); // Para log fetch sin params
-        log_info(worker_logger, "## Query %d: FETCH - Program Counter: %d - %s", current_query_id, pc, opcode_str);
+        char *opcode_str = strtok(strdup(linea), " ");
+        log_info(worker_logger, "## Query %d: FETCH - Program Counter: %d - %s", contexto->query_id, pc, opcode_str);
         free(opcode_str);
 
         t_opcode opcode = parse_opcode(linea);
         if (opcode == INVALID)
         {
-            log_error(worker_logger, "Instruccion invalida en PC %d: %s", pc, linea);
+            log_error(worker_logger, "Instrucción inválida en PC %d: %s", pc, linea);
             break;
         }
 
@@ -182,20 +182,41 @@ void run_query_cycle()
         case CREATE:
             execute_create(params, param_count);
             break;
-        /*
-
-        =======================================
-        ========cases para todos=========
-        =======================================
-
-        */
+        case TRUNCATE:
+            execute_truncate(params, param_count);
+            break;
+        case WRITE:
+            execute_write(params, param_count);
+            break;
+        case READ:
+            execute_read(params, param_count);
+            break;
+        case TAG:
+            execute_tag(params, param_count);
+            break;
+        case COMMIT:
+            execute_commit(params, param_count);
+            break;
+        case FLUSH:
+            execute_flush(params, param_count);
+            break;
+        case DELETE:
+            execute_delete(params, param_count);
+            break;
         case END_OP:
             execute_end_op(params, param_count);
+            break;
+        case INVALID:
+            break;
+        default:
+            log_error(worker_logger, "error en la instruccion");
             break;
         }
 
         for (int i = 0; i < param_count; i++)
+        {
             free(params[i]);
+        }
         free(params);
         pc++;
     }

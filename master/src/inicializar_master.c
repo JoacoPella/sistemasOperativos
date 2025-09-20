@@ -4,6 +4,7 @@ void inicializar_master()
 {
     inicializar_logs();
     inicializar_configs();
+    lista_workers = list_create();
 }
 
 void inicializar_logs()
@@ -98,9 +99,18 @@ void atender_conexiones_master()
             {
                 log_info(master_logger, "Conexión de Worker aceptada - ID: %s (fd: %d)", worker_id, fd_cliente);
                 enviar_operacion(fd_cliente, respuestaOk);
+                list_add(lista_workers, (void *)(intptr_t)fd_cliente);
 
-                // Agregá a lista de Workers disponibles (global: t_list* workers = list_create();)
-                list_add(workers, (void *)(intptr_t)fd_cliente); // Almacena fds
+                // Simulación de asignación a un Worker
+                if (!list_is_empty(lista_workers))
+                {
+                    int fd_worker = (int)(intptr_t)list_get(lista_workers, 0); // Primer Worker
+                    enviar_operacion(fd_worker, ASIGNAR_QUERY);
+                    enviar_entero(fd_worker, master_logger, 1);            // Query ID
+                    enviar_string(fd_worker, master_logger, "test.query"); // Path relativo
+                    enviar_entero(fd_worker, master_logger, 0);            // PC inicial
+                    log_info(master_logger, "Asignada Query 1 a Worker (fd: %d)", fd_worker);
+                }
 
                 pthread_t hilo;
                 pthread_create(&hilo, NULL, atender_worker, arg);
@@ -108,11 +118,14 @@ void atender_conexiones_master()
             }
             else
             {
-                log_error(master_logger,"ERROR EN HANDSHAKE CON WORKER")
+                log_error(master_logger, "Error recibiendo ID de Worker (fd: %d)", fd_cliente);
+                enviar_operacion(fd_cliente, respuestaError);
+                close(fd_cliente);
+                free(arg);
             }
             free(worker_id);
+            break;
         }
-        break;
 
         default:
             log_error(master_logger, "Handshake desconocido (%d), cerrando fd=%d", handshake, fd_cliente);
@@ -128,6 +141,7 @@ void terminar_programa()
 {
     config_destroy(master_config);
     log_destroy(master_logger);
+    list_destroy(lista_workers);
     liberar_conexion(fd_escucha);
     liberar_conexion(fd_cliente_query_control);
     liberar_conexion(fd_cliente_worker);

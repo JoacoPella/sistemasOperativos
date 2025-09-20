@@ -21,24 +21,22 @@ extern char* path_query;
 extern t_log_level log_level;
 extern t_log* worker_logger;
 extern t_config* worker_config;
+extern char* worker_id;
+extern char* archivo_config;
 
-t_list* instrucciones;
-int pc; 
-int current_query_id;
-//=========================
-//== ENUM INSTRUCCIONES  ==
-//=========================
-typedef enum {
-    CREATE, 
-    TRUNCATE, 
-    WRITE, 
-    READ, 
-    TAG, 
-    COMMIT, 
-    FLUSH, 
-    DELETE, 
-    END_OP, 
-    INVALID
-} t_opcode;
+extern t_list* instrucciones;
+extern int pc; 
+extern int current_query_id;
+
+//=================
+//== ESTRUCTURAS ==
+//=================
+typedef struct {
+    int query_id; 
+    int pc;       
+    bool interrupcion;
+} contexto_ejecucion;
+
+extern contexto_ejecucion* contexto;
 
 #endif

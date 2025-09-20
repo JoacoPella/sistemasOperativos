@@ -103,6 +103,17 @@ void iniciar_conexiones_iniciales(char *worker_id)
     recibir_handshake(fd_conexion_master, "Master");
 }
 
+void inicializar_contexto(int query_id, int initial_pc)
+{
+    if (contexto)
+        free(contexto);
+    contexto = malloc(sizeof(contexto_ejecucion));
+    contexto->query_id = query_id;
+    contexto->pc = initial_pc;
+    contexto->interrupcion = false;
+    log_info(worker_logger, "Contexto creado para Query %d con PC: %d", query_id, initial_pc);
+}
+
 void esperar_instrucciones_master()
 {
     while (1)
@@ -110,11 +121,11 @@ void esperar_instrucciones_master()
         op_code operacion = recibir_operacion(fd_conexion_master);
         if (operacion <= 0)
         {
-            log_error(worker_logger, "Desconexion o error con Master");
+            log_error(worker_logger, "Desconexión o error con Master (Worker %s)", worker_id);
             break;
         }
         if (operacion == ASIGNAR_QUERY)
-        { 
+        {
             current_query_id = recibir_entero(fd_conexion_master, worker_logger);
             char *relative_path = recibir_string(fd_conexion_master, worker_logger);
             pc = recibir_entero(fd_conexion_master, worker_logger);
@@ -126,22 +137,24 @@ void esperar_instrucciones_master()
             instrucciones = cargar_instrucciones(full_path);
             if (instrucciones == NULL || list_is_empty(instrucciones))
             {
-                log_error(worker_logger, "Error cargando instrucciones");
-                // Enviar error a Master (agregá en Paso 3)
+                log_error(worker_logger, "Error cargando instrucciones para Query %d", current_query_id);
                 free(full_path);
                 free(relative_path);
                 continue;
             }
 
-            run_query_cycle(); // Llamada al ciclo (de query_cycle.c)
+            inicializar_contexto(current_query_id, pc);
+            run_query_cycle();
 
             list_destroy_and_destroy_elements(instrucciones, (void *)free);
             free(full_path);
             free(relative_path);
+            free(contexto);
+            contexto = NULL;
         }
         else
         {
-            log_warning(worker_logger, "Operacion desconocida de Master: %d", operacion);
+            log_warning(worker_logger, "Operación desconocida de Master: %d", operacion);
         }
     }
 }
@@ -153,4 +166,8 @@ void terminar_programa()
     log_destroy(worker_logger);
     liberar_conexion(fd_conexion_master);
     liberar_conexion(fd_conexion_storage);
+    if (contexto)
+    {
+        free(contexto);
+    }
 }

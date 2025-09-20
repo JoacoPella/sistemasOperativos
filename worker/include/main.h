@@ -21,9 +21,12 @@ char* path_query;
 t_log_level log_level;
 t_log* worker_logger;
 t_config* worker_config;
+char* worker_id;
+char* archivo_config;
 
 t_list* instrucciones;
 int pc; 
 int current_query_id;
+contexto_ejecucion* contexto;
 
 #endif

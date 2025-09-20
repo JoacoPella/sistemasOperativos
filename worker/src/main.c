@@ -11,8 +11,8 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
-    char* archivo_config = strdup(argv[1]);
-    char* worker_id = strdup(argv[2]);
+    archivo_config = strdup(argv[1]);
+    worker_id = strdup(argv[2]);
 
     log_debug(worker_logger, "Iniciando Worker con archivo de configuracion: %s", archivo_config);
     log_debug(worker_logger, "Iniciando Worker con ID: %s", worker_id);

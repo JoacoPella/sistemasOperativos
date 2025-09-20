@@ -3,6 +3,23 @@
 
 #include "gestor_worker.h"
 
+
+//=========================
+//== ENUM INSTRUCCIONES  ==
+//=========================
+typedef enum {
+    CREATE, 
+    TRUNCATE, 
+    WRITE, 
+    READ, 
+    TAG, 
+    COMMIT, 
+    FLUSH, 
+    DELETE, 
+    END_OP, 
+    INVALID
+} t_opcode;
+
 //===========================
 //==== HEADERS FUNCIONES ====
 //===========================
