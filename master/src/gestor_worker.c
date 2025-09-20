@@ -1,7 +1,5 @@
 #include "../include/gestor_worker.h"
-#include <stdlib.h>
-#include <string.h>
-#include <commons/collections/list.h>
+
 
 // Lista global de workers y su mutex
 t_lista* lista_workers = NULL;
@@ -14,7 +12,8 @@ void destruir_gestor_worker() {
     pthread_mutex_lock(&lista_workers->mutex);
     list_destroy_and_destroy_elements(lista_workers->lista, (void*)destruir_worker);
     pthread_mutex_unlock(&lista_workers->mutex);
-    destruir_lista(lista_workers);
+    pthread_mutex_destroy(&lista_workers->mutex);
+    free(lista_workers);
 }
 
 worker_t* crear_worker(int id, int fd) {
@@ -24,6 +23,7 @@ worker_t* crear_worker(int id, int fd) {
     worker->estado = WORKER_LIBRE;
     worker->query_asignada = -1;
     pthread_mutex_init(&worker->mutex, NULL);
+    agregar_worker(worker);
     return worker;
 }
 
@@ -48,7 +48,7 @@ worker_t* buscar_worker_por_id(int id) {
             break;
         }
     }
-    pthread_mutex_unlock(&mutex_lista_workers);
+    pthread_mutex_unlock(&lista_workers->mutex);
     return resultado;
 }
 
@@ -69,7 +69,7 @@ worker_t* buscar_worker_libre() {
     return resultado;
 }
 
-void actualizar_estado_worker(worker_t* worker, estado_worker_t nuevo_estado) {
+void cambiar_estado_worker(worker_t* worker, estado_worker_t nuevo_estado) {
     pthread_mutex_lock(&worker->mutex);
     worker->estado = nuevo_estado;
     pthread_mutex_unlock(&worker->mutex);
@@ -86,6 +86,5 @@ void liberar_worker(worker_t* worker) {
     pthread_mutex_lock(&worker->mutex);
     worker->query_asignada = -1;
     worker->estado = WORKER_LIBRE;
-    worker->pc_desalojo = -1;
     pthread_mutex_unlock(&worker->mutex);
 }

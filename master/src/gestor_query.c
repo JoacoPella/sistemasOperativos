@@ -42,7 +42,7 @@ void destruirQuery(query_t* query) {
     }
 }
 
-void cambiarEstadoQuery(query_t* query, estado_query_t nuevo_estado) {
+void cambiar_estado_query(query_t* query, estado_query_t nuevo_estado) {
     if (query) {
         pthread_mutex_lock(&query->mutex_interno);
         query->estado = nuevo_estado;
@@ -50,7 +50,7 @@ void cambiarEstadoQuery(query_t* query, estado_query_t nuevo_estado) {
     }
 }
 
-void asignarWorkerAQuery(query_t* query, int id_worker) {
+void asignar_worker_a_query(query_t* query, int id_worker) {
     if (query) {
         pthread_mutex_lock(&query->mutex_interno);
         query->id_worker_asignado = id_worker;
@@ -60,7 +60,7 @@ void asignarWorkerAQuery(query_t* query, int id_worker) {
 
 query_t* buscar_query_ready() {
     // leer de las config se la planificacion e FIFO
-    if (config.planificacion == FIFO) {
+    if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
         return buscar_query_por_estado(READY);
     } else {
         // Implementar lógica para PRIORIDADES

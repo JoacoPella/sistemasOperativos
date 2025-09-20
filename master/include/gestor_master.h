@@ -4,6 +4,9 @@
 #include "../../utils/include/utils.h"
 #include <pthread.h>
 #include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
+#include <commons/collections/list.h>
 
 //==============================
 //== ARCHIVO DE CONFIGURACION ==

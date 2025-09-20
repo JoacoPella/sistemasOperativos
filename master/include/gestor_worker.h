@@ -15,7 +15,7 @@ void agregar_worker(worker_t* worker);
 worker_t* buscar_worker_por_id(int id);
 worker_t* buscar_worker_libre();
 
-void actualizar_estado_worker(worker_t* worker, estado_worker_t nuevo_estado);
+void cambiar_estado_worker(worker_t* worker, estado_worker_t nuevo_estado);
 void asignar_query_a_worker(worker_t* worker, int id_query);
 void liberar_worker(worker_t* worker);
 
