@@ -2,6 +2,7 @@
 #define MAIN_H_
 
 #include "inicializar_master.h"
+#include "planificador.h"
 
 //==============================
 //== ARCHIVO DE CONFIGURACION ==

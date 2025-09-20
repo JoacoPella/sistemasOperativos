@@ -1,12 +1,13 @@
 #include "../include/main.h"
 
 void test_planificacion_simple();
+void test_planificacion_ejecucion();
 
 int main(int argc, char* argv[]) {
 
     inicializar_master();
 
-    test_planificacion_simple();
+    test_planificacion_ejecucion();
 
     terminar_programa();
 
@@ -14,6 +15,7 @@ int main(int argc, char* argv[]) {
 }
 
 void test_planificacion_simple() {
+
     // Crear un worker de prueba
     crear_worker(1, 100); // id=1, fd=100 (dummy)
     
@@ -34,4 +36,15 @@ void test_planificacion_simple() {
         log_info(master_logger, "Test: No se pudo asignar worker o query");
     }
 
+}
+
+void test_planificacion_ejecucion(){
+
+    // Crear un worker de prueba
+    crear_worker(1, 100); // id=1, fd=100 (dummy)
+    
+    // Crear una query de prueba
+    crear_query("ruta/al/archivo", 2, 10); // path, prioridad, fd_query_control
+
+    iniciar_planificador();
 }

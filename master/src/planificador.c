@@ -5,7 +5,9 @@ static bool planificador_activo = true;
 sem_t sem_replanificar;
 
 void* ciclo_planificador(void* arg) {
-     while (planificador_activo) {
+    sem_init(&sem_replanificar, 0, 0);
+    log_info(master_logger, "entro al ciclo de plnaificacion");
+    while (planificador_activo) {
         // deberia poner un semaforo para bloquear hasta que haya algo en READY o un worker libre
         sem_wait(&sem_replanificar);
 
