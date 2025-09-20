@@ -12,8 +12,7 @@ void destruir_query(query_t* query);
 void cambiar_estado_query(query_t* query, estado_query_t nuevo_estado);
 void asignar_worker_a_query(query_t* query, int id_worker);
 void destruir_gestor_query();
-query_t* buscar_query_por_estado(estado_query_t estado);
 query_t* buscar_query_ready();
-query_t* buscar_query_por_estado(estado_query_t estado);
+query_t* buscar_y_remover_query_por_id(t_lista* querys, int id)
 
 #endif // GESTOR_QUERY_H

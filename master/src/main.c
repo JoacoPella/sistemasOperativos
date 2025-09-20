@@ -38,22 +38,23 @@ void test_planificacion_simple() {
 
 }
 
-void test_planificacion_ejecucion() {
-    int cantidad_workers = 5;
-    int cantidad_queries = 8;
+void test_stress_fifo() {
+    int cantidad_workers = 10;
+    int cantidad_queries = 100;
 
-    // Crear varios workers
+    // Crear workers
     for (int i = 1; i <= cantidad_workers; i++) {
         crear_worker(i, 100 + i); // id, fd dummy
     }
 
-    // Crear varias queries con distintas prioridades
+    // Crear queries FIFO (todas con la misma prioridad)
     for (int i = 1; i <= cantidad_queries; i++) {
-        int prioridad = i % 3; // Prioridades 0, 1, 2
-        crear_query("ruta/al/archivo", prioridad, 10 + i); // path, prioridad, fd_query_control dummy
+        // Prioridad fija para forzar FIFO puro
+        crear_query("ruta/al/archivo", 1, 1000 + i); // path, prioridad, fd_query_control dummy
+        log_info(master_logger, "Test FIFO: Query creada con ID esperado %d", i-1); // Suponiendo que el id_query_global arranca en 0
     }
 
-    // Hacer tantos sem_post como queries para asegurar que el planificador despierte
+    // Despertar al planificador por cada query
     for (int i = 0; i < cantidad_queries; i++) {
         sem_post(&sem_replanificar);
     }

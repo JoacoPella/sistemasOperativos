@@ -37,6 +37,8 @@ void* ciclo_planificador(void* arg) {
         pthread_t hilo_gestion;
         pthread_create(&hilo_gestion, NULL, gestionar_QueryControl_Worker, datos);
         pthread_detach(hilo_gestion); // Desvincular el hilo para que se limpie solo al terminar
+    
+        sleep(100);
     }
     return NULL;
 }
