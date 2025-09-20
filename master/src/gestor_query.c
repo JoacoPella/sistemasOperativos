@@ -54,6 +54,7 @@ void asignar_worker_a_query(query_t* query, int id_worker) {
     if (query) {
         pthread_mutex_lock(&query->mutex_interno);
         query->id_worker_asignado = id_worker;
+        query->estado = EXEC;
         pthread_mutex_unlock(&query->mutex_interno);
     }
 }

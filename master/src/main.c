@@ -25,10 +25,8 @@ void test_planificacion_simple() {
     query_t* query_ready = buscar_query_ready();
 
     if (worker_libre && query_ready) {
-        // Asignar y ejecutar (usando la función delegada sugerida)
-        asignar_worker_a_query(query_ready, worker_libre->id );
-        cambiar_estado_query(query_ready, EXEC);
-        cambiar_estado_worker(worker_libre, WORKER_OCUPADO);
+        // Asignaciones
+        asignar_worker_a_query(query_ready, worker_libre->id);
         asignar_query_a_worker(worker_libre, query_ready->id);
 
         log_info(master_logger, "Test: Worker %d asignado a Query %d", worker_libre->id, query_ready->id);

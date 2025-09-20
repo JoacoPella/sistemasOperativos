@@ -36,8 +36,14 @@ typedef enum
     HANDSHAKE_WORKER,
     HANDSHAKE_STORAGE,
     HANDSHAKE_OK,
-    HANDSHAKE_ERROR
-   
+    HANDSHAKE_ERROR,
+
+
+    // Master - Query Control
+
+    // Master - Worker
+    ASIGNACION_QUERY,   // Master notifica al Worker la asignacion de una query
+    END                 // Worker da por finalizada la Query
 }op_code;
 
 //===========================

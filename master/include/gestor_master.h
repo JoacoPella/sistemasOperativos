@@ -74,4 +74,13 @@ typedef struct {
 
 extern t_lista* lista_workers;
 
+//==============================
+// == Ejecución ==
+//==============================
+typedef struct {
+    query_t* query;
+    worker_t* worker;
+    sem_t* sem_replanificar;
+} datos_ejecucion_t;
+
 #endif

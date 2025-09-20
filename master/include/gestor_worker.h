@@ -19,4 +19,6 @@ void cambiar_estado_worker(worker_t* worker, estado_worker_t nuevo_estado);
 void asignar_query_a_worker(worker_t* worker, int id_query);
 void liberar_worker(worker_t* worker);
 
+void notificar_asignacion_a_worker(worker_t* worker, query_t* query);
+
 #endif
