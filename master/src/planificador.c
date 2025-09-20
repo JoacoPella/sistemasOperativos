@@ -8,7 +8,7 @@ void* ciclo_planificador(void* arg) {
         // deberia poner un semaforo para bloquear hasta que haya algo en READY o un worker libre
         sem_wait(&sem_replanificar);
 
-        // 1. Buscar queries en READY
+        // 1. Verificar si hay queries en READY
         if (esta_vacia(cola_ready)) {
             log_info(master_logger, "No hay queries en estado READY");
             continue;
@@ -20,20 +20,18 @@ void* ciclo_planificador(void* arg) {
             log_info(master_logger, "No hay workers libres");
             continue;
         }
+        // 3. Buscar la query READY 
         query_t* query = buscar_query_ready();
 
-        // 3. Asignar worker a query y cambiar estado a EXEC
+        // 4. Asinacciones
         asignar_worker_a_query(query, worker->id);
-
-        // lógica para notificar al worker e iniciar la ejecución
         asignar_query_a_worker(worker, query->id);
 
-        // TODO: Notificar asignación
+        // 5. Notificar al worker
         notificar_asignacion_a_worker(worker, query);
-        
-        // 4. Crear hilo para gestionar la ejecución (Master-QueryControl-Worker)
+
+        // 6. Crear hilo para gestionar la ejecución (Master-QueryControl-Worker)
         datos_ejecucion_t* datos = crear_datos_para_ejecucion(query, worker);
-        
         pthread_t hilo_gestion;
         pthread_create(&hilo_gestion, NULL, gestionar_QueryControl_Worker, datos);
         pthread_detach(hilo_gestion); // Desvincular el hilo para que se limpie solo al terminar
