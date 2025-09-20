@@ -5,6 +5,7 @@ void inicializar_master() {
     inicializar_configs();
 
     inicializar_gestor_query();
+    inicializar_gestor_worker();
 
     // iniciar_servidor_master();
     // atender_conexiones_master();
@@ -128,6 +129,7 @@ void terminar_programa() {
     config_destroy(master_config);
     log_destroy(master_logger);
     destruir_gestor_query();
+    destruir_gestor_worker();
     // liberar_conexion(fd_escucha);
     // liberar_conexion(fd_cliente_query_control);
     // liberar_conexion(fd_cliente_worker);

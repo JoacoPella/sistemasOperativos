@@ -2,6 +2,8 @@
 #define GESTOR_MASTER_H_
 
 #include "../../utils/include/utils.h"
+#include <pthread.h>
+#include <unistd.h>
 
 //==============================
 //== ARCHIVO DE CONFIGURACION ==
@@ -19,7 +21,7 @@ extern int fd_cliente_query_control;
 extern int fd_cliente_worker;
 
 //==============================
-// ===== Lista ===============
+// ===== Lista con mutex =======
 //==============================
 
 typedef struct {
@@ -46,9 +48,27 @@ typedef struct {
     pthread_mutex_t mutex_interno;
 } query_t;
 
-extern t_lista* cola_querys;
+extern t_lista* lista_querys;
 extern int id_query_global;
 extern pthread_mutex_t mutex_id_query;
 
+// ===================
+// == Worker ==
+// ===================
+typedef enum {
+    WORKER_LIBRE,
+    WORKER_OCUPADO,
+    WORKER_DESCONECTADO
+} estado_worker_t;
+
+typedef struct {
+    int id;                     // ID único del worker
+    int fd;                     // File descriptor de la conexión
+    estado_worker_t estado;     // Estado actual
+    int query_asignada;         // ID de la query que está ejecutando (-1 si está libre)
+    pthread_mutex_t mutex;      // Mutex para proteger la estructura
+} worker_t;
+
+extern t_lista* lista_workers;
 
 #endif

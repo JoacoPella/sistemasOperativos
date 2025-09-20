@@ -3,15 +3,15 @@
 // Definicion de variables globales 
 int id_query_global = 0;
 pthread_mutex_t mutex_id_query = PTHREAD_MUTEX_INITIALIZER;
-t_lista* cola_querys = NULL;
+t_lista* lista_querys = NULL;
 
 void inicializar_gestor_query(void) {
     id_query_global = 0; // Iniciar el ID global en 0
     pthread_mutex_init(&mutex_id_query, NULL);
-    cola_querys = crear_cola(); // Crear la cola de queries
+    lista_querys = crear_lista(); // Crear la lista de queries
 }
 void destruir_gestor_query(void) {
-    destruir_cola(cola_querys);
+    destruir_lista(lista_querys);
     pthread_mutex_destroy(&mutex_id_query);
 }
 
@@ -31,7 +31,7 @@ query_t* iniciarQuery(char* path, int prioridad, int fd_query_control) {
     nueva_query->estado = READY;
     nueva_query->id_worker_asignado = -1;
     pthread_mutex_init(&nueva_query->mutex_interno, NULL);
-    agregar_cola(cola_querys, nueva_query);
+    agregar_lista(lista_querys, nueva_query);
     return nueva_query;
 }
 void destruirQuery(query_t* query) {
@@ -58,4 +58,30 @@ void asignarWorkerAQuery(query_t* query, int id_worker) {
     }
 }
 
+query_t* buscar_query_ready() {
+    // leer de las config se la planificacion e FIFO
+    if (config.planificacion == FIFO) {
+        return buscar_query_por_estado(READY);
+    } else {
+        // Implementar lógica para PRIORIDADES
+        
+    }
+    return NULL;
+}
 
+// buscar_query_por_estado
+query_t* buscar_query_por_estado(estado_query_t estado) {
+    pthread_mutex_lock(&lista_querys->mutex);
+    for (int i = 0; i < lista_querys->lista->elements_count; i++) {
+        query_t* query = list_get(lista_querys->lista, i);
+        pthread_mutex_lock(&query->mutex_interno);
+        if (query->estado == estado) {
+            pthread_mutex_unlock(&query->mutex_interno);
+            pthread_mutex_unlock(&lista_querys->mutex);
+            return query;
+        }
+        pthread_mutex_unlock(&query->mutex_interno);
+    }
+    pthread_mutex_unlock(&lista_querys->mutex);
+    return NULL;
+}
