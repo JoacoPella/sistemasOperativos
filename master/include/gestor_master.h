@@ -19,9 +19,36 @@ extern int fd_cliente_query_control;
 extern int fd_cliente_worker;
 
 //==============================
-// == Colas de procesos ==
+// ===== Lista ===============
 //==============================
+
+typedef struct {
+    t_list* lista;
+    pthread_mutex_t mutex;
+} t_lista;
+
+//==============================
+// == Query Control ==
+//==============================
+typedef enum {
+    READY,
+    EXEC,
+    EXIT
+} estado_query_t;
+
+typedef struct {
+    int id;
+    char* path;
+    int prioridad;
+    int fd_query_control;
+    estado_query_t estado;
+    int id_worker_asignado;
+    pthread_mutex_t mutex_interno;
+} query_t;
+
 extern t_lista* cola_querys;
+extern int id_query_global;
+extern pthread_mutex_t mutex_id_query;
 
 
 #endif

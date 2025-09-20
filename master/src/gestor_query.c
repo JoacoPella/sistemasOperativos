@@ -1,5 +1,10 @@
 #include "../include/gestor_query.h"
 
+// Definicion de variables globales 
+int id_query_global = 0;
+pthread_mutex_t mutex_id_query = PTHREAD_MUTEX_INITIALIZER;
+t_lista* cola_querys = NULL;
+
 void inicializar_gestor_query(void) {
     id_query_global = 0; // Iniciar el ID global en 0
     pthread_mutex_init(&mutex_id_query, NULL);
