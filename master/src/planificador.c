@@ -31,8 +31,6 @@ void* ciclo_planificador(void* arg) {
         // TODO: Notificar asignación
         notificar_asignacion_a_worker(worker, query);
         
-        log_info(master_logger, "Asignando Worker %d a Query %d", worker->id, query->id);
-        
         // 4. Crear hilo para gestionar la ejecución (Master-QueryControl-Worker)
         datos_ejecucion_t* datos = crear_datos_para_ejecucion(query, worker);
         
@@ -46,11 +44,11 @@ void* ciclo_planificador(void* arg) {
 void iniciar_planificador() {
     planificador_activo = true;
     pthread_create(&hilo_planificador, NULL, ciclo_planificador, NULL);
+    pthread_join(hilo_planificador, NULL);
 }
 
 void detener_planificador() {
     planificador_activo = false;
-    pthread_join(hilo_planificador, NULL);
 }
 
 datos_ejecucion_t* crear_datos_para_ejecucion(query_t* query, worker_t* worker) {

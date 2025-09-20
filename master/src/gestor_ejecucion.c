@@ -4,7 +4,6 @@ void* gestionar_QueryControl_Worker(void* args) {
     datos_ejecucion_t* datos = (datos_ejecucion_t*)args;
     query_t* query = datos->query;
     worker_t* worker = datos->worker;
-    sem_t* sem_replanificar = datos->sem_replanificar;
 
     int fd_worker = worker->fd;
     int fd_query_control = query->fd_query_control;
@@ -37,7 +36,6 @@ void* gestionar_QueryControl_Worker(void* args) {
     // Cambiar estados y liberar recursos
     cambiar_estado_query(query, EXIT);
     liberar_worker(worker);
-    sem_post(sem_replanificar); // Notificar al planificador que hay un worker libre
-    free(datos); // Liberar la estructura auxiliar
+    sem_post(&sem_replanificar); // Notificar al planificador que hay un worker libre
     pthread_exit(NULL);
 }

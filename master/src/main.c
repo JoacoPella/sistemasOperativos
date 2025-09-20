@@ -38,15 +38,25 @@ void test_planificacion_simple() {
 
 }
 
-void test_planificacion_ejecucion(){
+void test_planificacion_ejecucion() {
+    int cantidad_workers = 5;
+    int cantidad_queries = 8;
 
-    // Crear un worker de prueba
-    crear_worker(1, 100); // id=1, fd=100 (dummy)
-    
-    // Crear una query de prueba
-    crear_query("ruta/al/archivo", 2, 10); // path, prioridad, fd_query_control
+    // Crear varios workers
+    for (int i = 1; i <= cantidad_workers; i++) {
+        crear_worker(i, 100 + i); // id, fd dummy
+    }
 
-    sem_post(&sem_replanificar);
+    // Crear varias queries con distintas prioridades
+    for (int i = 1; i <= cantidad_queries; i++) {
+        int prioridad = i % 3; // Prioridades 0, 1, 2
+        crear_query("ruta/al/archivo", prioridad, 10 + i); // path, prioridad, fd_query_control dummy
+    }
+
+    // Hacer tantos sem_post como queries para asegurar que el planificador despierte
+    for (int i = 0; i < cantidad_queries; i++) {
+        sem_post(&sem_replanificar);
+    }
 
     iniciar_planificador();
 }
