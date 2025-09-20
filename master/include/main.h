@@ -18,6 +18,4 @@ int fd_escucha;
 int fd_cliente_query_control;
 int fd_cliente_worker;
 
-t_list* lista_workers;
-
 #endif

@@ -17,6 +17,6 @@ extern t_config* master_config;
 extern int fd_escucha;
 extern int fd_cliente_query_control;
 extern int fd_cliente_worker;
-extern t_list* lista_workers;
+
 
 #endif

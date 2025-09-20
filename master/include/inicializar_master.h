@@ -2,8 +2,6 @@
 #define INICIALIZAR_MASTER_H_
 
 #include "gestor_master.h"
-#include "funciones_master.h"
-#include "planner.h"
 
 //===========================
 //==== HEADERS FUNCIONES ====
