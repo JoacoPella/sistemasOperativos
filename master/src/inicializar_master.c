@@ -3,6 +3,11 @@
 void inicializar_master() {
     inicializar_logs();
     inicializar_configs();
+
+    inicializar_gestor_query();
+
+    // iniciar_servidor_master();
+    // atender_conexiones_master();
 }
 
 void inicializar_logs()
@@ -122,7 +127,8 @@ void atender_conexiones_master()
 void terminar_programa() {
     config_destroy(master_config);
     log_destroy(master_logger);
-    liberar_conexion(fd_escucha);
-    liberar_conexion(fd_cliente_query_control);
-    liberar_conexion(fd_cliente_worker);
+    destruir_gestor_query();
+    // liberar_conexion(fd_escucha);
+    // liberar_conexion(fd_cliente_query_control);
+    // liberar_conexion(fd_cliente_worker);
 }

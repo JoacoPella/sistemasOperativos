@@ -18,5 +18,10 @@ extern int fd_escucha;
 extern int fd_cliente_query_control;
 extern int fd_cliente_worker;
 
+//==============================
+// == Colas de procesos ==
+//==============================
+extern t_lista* cola_querys;
+
 
 #endif

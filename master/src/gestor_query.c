@@ -1,0 +1,56 @@
+#include "../include/gestor_query.h"
+
+void inicializar_gestor_query(void) {
+    id_query_global = 0; // Iniciar el ID global en 0
+    pthread_mutex_init(&mutex_id_query, NULL);
+    cola_querys = crear_cola(); // Crear la cola de queries
+}
+void destruir_gestor_query(void) {
+    destruir_cola(cola_querys);
+    pthread_mutex_destroy(&mutex_id_query);
+}
+
+int obtener_nuevo_id() {
+    pthread_mutex_lock(&mutex_id_query);
+    int nuevo_id = id_query_global++;
+    pthread_mutex_unlock(&mutex_id_query);
+    return nuevo_id;
+}
+
+query_t* iniciarQuery(char* path, int prioridad, int fd_query_control) {
+    query_t* nueva_query = malloc(sizeof(query_t));
+    nueva_query->id = obtener_nuevo_id();
+    nueva_query->path = strdup(path);
+    nueva_query->prioridad = prioridad;
+    nueva_query->fd_query_control = fd_query_control;
+    nueva_query->estado = READY;
+    nueva_query->id_worker_asignado = -1;
+    pthread_mutex_init(&nueva_query->mutex_interno, NULL);
+    agregar_cola(cola_querys, nueva_query);
+    return nueva_query;
+}
+void destruirQuery(query_t* query) {
+    if (query) {
+        free(query->path);
+        pthread_mutex_destroy(&query->mutex_interno);
+        free(query);
+    }
+}
+
+void cambiarEstadoQuery(query_t* query, estado_query_t nuevo_estado) {
+    if (query) {
+        pthread_mutex_lock(&query->mutex_interno);
+        query->estado = nuevo_estado;
+        pthread_mutex_unlock(&query->mutex_interno);
+    }
+}
+
+void asignarWorkerAQuery(query_t* query, int id_worker) {
+    if (query) {
+        pthread_mutex_lock(&query->mutex_interno);
+        query->id_worker_asignado = id_worker;
+        pthread_mutex_unlock(&query->mutex_interno);
+    }
+}
+
+

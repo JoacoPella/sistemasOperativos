@@ -2,6 +2,7 @@
 #define INICIALIZAR_MASTER_H_
 
 #include "gestor_master.h"
+#include "gestor_query.h"
 
 //===========================
 //==== HEADERS FUNCIONES ====
