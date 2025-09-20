@@ -15,10 +15,10 @@ int main(int argc, char* argv[]) {
 
 void test_planificacion_simple() {
     // Crear un worker de prueba
-    worker_t* worker = crear_worker(1, 100); // id=1, fd=100 (dummy)
+    crear_worker(1, 100); // id=1, fd=100 (dummy)
     
     // Crear una query de prueba
-    query_t* query = iniciarQuery("ruta/al/archivo", 2, 10); // path, prioridad, fd_query_control
+    crear_query("ruta/al/archivo", 2, 10); // path, prioridad, fd_query_control
 
     // Simular ciclo de planificación
     worker_t* worker_libre = buscar_worker_libre();
