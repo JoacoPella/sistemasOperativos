@@ -32,11 +32,12 @@ extern int current_query_id;
 //== ESTRUCTURAS ==
 //=================
 typedef struct {
-    int query_id; 
-    int pc;       
-    bool interrupcion;
-} contexto_ejecucion;
+    int query_id;
+    int pc;
+    bool interrupcion; 
+    t_list* instrucciones;
+} t_query_context;
 
-extern contexto_ejecucion* contexto;
+extern t_query_context* contexto;
 
 #endif

@@ -2,6 +2,7 @@
 #define MAIN_H_
 
 #include "inicializar_worker.h"
+#include "controlador_query.h"
 
 //==============================
 //== ARCHIVO DE CONFIGURACION ==
@@ -27,6 +28,6 @@ char* archivo_config;
 t_list* instrucciones;
 int pc; 
 int current_query_id;
-contexto_ejecucion* contexto;
+t_query_context* contexto;
 
 #endif

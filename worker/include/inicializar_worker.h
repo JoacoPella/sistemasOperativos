@@ -2,7 +2,7 @@
 #define INICIALIZAR_WORKER_H_
 
 #include "gestor_worker.h"
-#include "ciclo_de_instruccion.h"
+#include "query_interpreter.h"
 
 //===========================
 //==== HEADERS FUNCIONES ====
@@ -18,6 +18,6 @@ void recibir_handshake(int socket_fd, char *modulo);
 void iniciar_conexiones_iniciales(char *worker_id);
 void terminar_programa();
 void esperar_instrucciones_master();
-void inicializar_contexto(int query_id, int initial_pc);
+void inicializar_contexto(int query_id, int initial_pc, const char *full_path);
 
 #endif

@@ -38,8 +38,11 @@ typedef enum
     HANDSHAKE_OK,
     HANDSHAKE_ERROR,
 
-    //op_code compartido entre MASTER y WORKER 
-    ASIGNAR_QUERY
+    //op_code WORKER
+    ASIGNAR_QUERY, 
+    EJECUTAR_QUERY,
+    DESALOJAR_QUERY,
+
    
 }op_code;
 
