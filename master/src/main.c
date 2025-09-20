@@ -1,13 +1,13 @@
 #include "../include/main.h"
 
 void test_planificacion_simple();
-void test_planificacion_ejecucion();
+void test_stress_fifo();
 
 int main(int argc, char* argv[]) {
 
     inicializar_master();
 
-    test_planificacion_ejecucion();
+    test_stress_fifo();
 
     terminar_programa();
 
@@ -54,8 +54,8 @@ void test_stress_fifo() {
         log_info(master_logger, "Test FIFO: Query creada con ID esperado %d", i-1); // Suponiendo que el id_query_global arranca en 0
     }
 
-    // Despertar al planificador por cada query
-    for (int i = 0; i < cantidad_queries; i++) {
+    // Despertar al planificador por cada worker
+    for (int i = 0; i < cantidad_workers; i++) {
         sem_post(&sem_replanificar);
     }
 

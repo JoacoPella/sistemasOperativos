@@ -9,8 +9,7 @@ void* ciclo_planificador(void* arg) {
         sem_wait(&sem_replanificar);
 
         // 1. Buscar queries en READY
-        query_t* query = buscar_query_ready();
-        if (query == NULL) {
+        if (esta_vacia(cola_ready)) {
             log_info(master_logger, "No hay queries en estado READY");
             continue;
         }
@@ -21,6 +20,7 @@ void* ciclo_planificador(void* arg) {
             log_info(master_logger, "No hay workers libres");
             continue;
         }
+        query_t* query = buscar_query_ready();
 
         // 3. Asignar worker a query y cambiar estado a EXEC
         asignar_worker_a_query(query, worker->id);
@@ -38,7 +38,6 @@ void* ciclo_planificador(void* arg) {
         pthread_create(&hilo_gestion, NULL, gestionar_QueryControl_Worker, datos);
         pthread_detach(hilo_gestion); // Desvincular el hilo para que se limpie solo al terminar
     
-        sleep(100);
     }
     return NULL;
 }

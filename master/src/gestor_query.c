@@ -42,6 +42,7 @@ query_t* crear_query(char* path, int prioridad, int fd_query_control) {
     nueva_query->id_worker_asignado = -1;
     pthread_mutex_init(&nueva_query->mutex_interno, NULL);
     agregar_lista(lista_querys, nueva_query);
+    agregar_lista(cola_ready, nueva_query);
     return nueva_query;
 }
 
