@@ -26,6 +26,21 @@ void* gestionar_QueryControl_Worker(void* args) {
                 finalizar = true;
                 break;
             }
+            // caso que se desconecte el worker
+            case -1: {
+                int WorkerId = worker->id;
+                // TODO: avisar a Query Control que hubo un error
+                cambiar_estado_query(query, EXIT);
+                // enviar_operacion(fd_query_control, WORKER_DOWN);
+                (void) fd_query_control;
+                
+                // eliminar al worker de la lista de workers
+                eliminar_worker_por_id(worker->id);
+                log_info(master_logger, "## Se desconecta el Worker %d - Se finaliza la Query %d - Cantidad total de Workers: %d", WorkerId, query->id, obtener_cantidad_workers());
+                finalizar = true;
+                return NULL; // termina el hilo 
+                break;
+            }
             default:
 
                 log_warning(master_logger, "Operación <%d> desconocida recibida del Worker %d", op, worker->id);

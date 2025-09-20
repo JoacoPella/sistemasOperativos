@@ -21,4 +21,7 @@ void liberar_worker(worker_t* worker);
 
 void notificar_asignacion_a_worker(worker_t* worker, query_t* query);
 
+int obtener_cantidad_workers();
+void eliminar_worker_por_id(int id);
+
 #endif

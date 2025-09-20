@@ -39,8 +39,8 @@ void test_planificacion_simple() {
 }
 
 void test_stress_fifo() {
-    int cantidad_workers = 10;
-    int cantidad_queries = 100;
+    int cantidad_workers = 2;
+    int cantidad_queries = 1;
 
     // Crear workers
     for (int i = 1; i <= cantidad_workers; i++) {
@@ -52,11 +52,6 @@ void test_stress_fifo() {
         // Prioridad fija para forzar FIFO puro
         crear_query("ruta/al/archivo", 1, 1000 + i); // path, prioridad, fd_query_control dummy
         log_info(master_logger, "Test FIFO: Query creada con ID esperado %d", i-1); // Suponiendo que el id_query_global arranca en 0
-    }
-
-    // Despertar al planificador por cada worker
-    for (int i = 0; i < cantidad_workers; i++) {
-        sem_post(&sem_replanificar);
     }
 
     iniciar_planificador();

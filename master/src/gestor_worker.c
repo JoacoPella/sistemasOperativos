@@ -20,6 +20,7 @@ worker_t* crear_worker(int id, int fd) {
     worker->query_asignada = -1;
     pthread_mutex_init(&worker->mutex, NULL);
     agregar_worker(worker);
+    sem_post(&sem_replanificar);
     return worker;
 }
 
@@ -88,11 +89,31 @@ void liberar_worker(worker_t* worker) {
 }
 
 void notificar_asignacion_a_worker(worker_t* worker, query_t* query) {
-    // aca se notifica al worker la asignacion de la query 
+    // TODO: aca se notifica al worker la asignacion de la query 
     
     // enviar_operacion(worker->fd, ASIGNACION_QUERY);
     // enviar_string(worker->fd, master_logger, query->path);
     // enviar_entero(worker->fd, master_logger, query->fd_query_control);
 
     log_info(master_logger,"## Se envía la Query %d al Worker %d", query->id, worker->id);
+}
+
+void eliminar_worker_por_id(int id) {
+    pthread_mutex_lock(&lista_workers->mutex);
+    for (int i = 0; i < list_size(lista_workers->lista); i++) {
+        worker_t* w = list_get(lista_workers->lista, i);
+        if (w->id == id) {
+            worker_t* eliminado = list_remove(lista_workers->lista, i);
+            destruir_worker(eliminado);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&lista_workers->mutex);
+}
+
+int obtener_cantidad_workers() {
+    pthread_mutex_lock(&lista_workers->mutex);
+    int cantidad = list_size(lista_workers->lista);
+    pthread_mutex_unlock(&lista_workers->mutex);
+    return cantidad;
 }
