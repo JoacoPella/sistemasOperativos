@@ -46,5 +46,7 @@ void test_planificacion_ejecucion(){
     // Crear una query de prueba
     crear_query("ruta/al/archivo", 2, 10); // path, prioridad, fd_query_control
 
+    sem_post(&sem_replanificar);
+
     iniciar_planificador();
 }

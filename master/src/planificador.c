@@ -2,11 +2,8 @@
 
 static pthread_t hilo_planificador;
 static bool planificador_activo = true;
-sem_t sem_replanificar;
 
 void* ciclo_planificador(void* arg) {
-    sem_init(&sem_replanificar, 0, 0);
-    log_info(master_logger, "entro al ciclo de plnaificacion");
     while (planificador_activo) {
         // deberia poner un semaforo para bloquear hasta que haya algo en READY o un worker libre
         sem_wait(&sem_replanificar);
@@ -37,7 +34,7 @@ void* ciclo_planificador(void* arg) {
         log_info(master_logger, "Asignando Worker %d a Query %d", worker->id, query->id);
         
         // 4. Crear hilo para gestionar la ejecución (Master-QueryControl-Worker)
-        datos_ejecucion_t* datos = crear_datos_para_ejecucion(query, worker, &sem_replanificar);
+        datos_ejecucion_t* datos = crear_datos_para_ejecucion(query, worker);
         
         pthread_t hilo_gestion;
         pthread_create(&hilo_gestion, NULL, gestionar_QueryControl_Worker, datos);
@@ -56,10 +53,9 @@ void detener_planificador() {
     pthread_join(hilo_planificador, NULL);
 }
 
-datos_ejecucion_t* crear_datos_para_ejecucion(query_t* query, worker_t* worker, sem_t* sem_replanificar) {
+datos_ejecucion_t* crear_datos_para_ejecucion(query_t* query, worker_t* worker) {
     datos_ejecucion_t* datos = malloc(sizeof(datos_ejecucion_t));
     datos->query = query;
     datos->worker = worker;
-    datos->sem_replanificar = sem_replanificar;
     return datos;
 }

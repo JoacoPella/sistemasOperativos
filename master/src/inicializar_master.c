@@ -1,4 +1,5 @@
 #include "../include/inicializar_master.h"
+sem_t sem_replanificar;
 
 void inicializar_master() {
     inicializar_logs();
@@ -6,6 +7,8 @@ void inicializar_master() {
 
     inicializar_gestor_query();
     inicializar_gestor_worker();
+
+    sem_init(&sem_replanificar, 0, 0); // Inicializar el semáforo planificador
 
     // iniciar_servidor_master();
     // atender_conexiones_master();

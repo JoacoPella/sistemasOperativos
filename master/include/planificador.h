@@ -9,5 +9,5 @@
 void iniciar_planificador();
 void detener_planificador();
 
-datos_ejecucion_t* crear_datos_para_ejecucion(query_t* query, worker_t* worker, sem_t* sem_replanificar);
+datos_ejecucion_t* crear_datos_para_ejecucion(query_t* query, worker_t* worker);
 #endif  
