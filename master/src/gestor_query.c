@@ -11,7 +11,7 @@ void inicializar_gestor_query(void) {
     lista_querys = crear_lista(); // Crear la lista de queries
 }
 void destruir_gestor_query(void) {
-    destruir_lista(lista_querys);
+    destruir_lista_con_elementos(lista_querys, (void*)destruir_query);
     pthread_mutex_destroy(&mutex_id_query);
 }
 
@@ -22,7 +22,7 @@ int obtener_nuevo_id() {
     return nuevo_id;
 }
 
-query_t* iniciarQuery(char* path, int prioridad, int fd_query_control) {
+query_t* crear_query(char* path, int prioridad, int fd_query_control) {
     query_t* nueva_query = malloc(sizeof(query_t));
     nueva_query->id = obtener_nuevo_id();
     nueva_query->path = strdup(path);
@@ -34,7 +34,7 @@ query_t* iniciarQuery(char* path, int prioridad, int fd_query_control) {
     agregar_lista(lista_querys, nueva_query);
     return nueva_query;
 }
-void destruirQuery(query_t* query) {
+void destruir_query(query_t* query) {
     if (query) {
         free(query->path);
         pthread_mutex_destroy(&query->mutex_interno);

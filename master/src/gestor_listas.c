@@ -36,6 +36,14 @@ void destruir_lista(t_lista* lista) {
     free(lista);
 }
 
+void destruir_lista_con_elementos(t_lista* lista, void (*destructor)(void*)) {
+    pthread_mutex_lock(&lista->mutex);
+    list_destroy_and_destroy_elements(lista->lista, destructor);
+    pthread_mutex_unlock(&lista->mutex);
+    pthread_mutex_destroy(&lista->mutex);
+    free(lista);
+}
+
 
 
 

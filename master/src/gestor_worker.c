@@ -9,11 +9,7 @@ void inicializar_gestor_worker() {
 }
 
 void destruir_gestor_worker() {
-    pthread_mutex_lock(&lista_workers->mutex);
-    list_destroy_and_destroy_elements(lista_workers->lista, (void*)destruir_worker);
-    pthread_mutex_unlock(&lista_workers->mutex);
-    pthread_mutex_destroy(&lista_workers->mutex);
-    free(lista_workers);
+    destruir_lista_con_elementos(lista_workers, (void*)destruir_worker);
 }
 
 worker_t* crear_worker(int id, int fd) {
@@ -28,9 +24,11 @@ worker_t* crear_worker(int id, int fd) {
 }
 
 void destruir_worker(worker_t* w) {
+    if(w) {
         pthread_mutex_destroy(&w->mutex);
         free(w);
     }
+}
 
 void agregar_worker(worker_t* worker) {
     pthread_mutex_lock(&lista_workers->mutex);
