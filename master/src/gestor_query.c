@@ -56,14 +56,8 @@ void destruir_query(query_t* query) {
 
 void cambiar_estado_query(query_t* query, estado_query_t nuevo_estado) {
     pthread_mutex_lock(&query->mutex_interno);
-    bool remover = (nuevo_estado == EXEC);
     query->estado = nuevo_estado;
     pthread_mutex_unlock(&query->mutex_interno);
-
-    if (nuevo_estado == READY)
-        agregar_lista(cola_ready, query);
-    if (remover) // es decir que pasa a EXEC
-        buscar_y_remover_query_por_id(cola_ready, query->id);
 }
 
 void asignar_worker_a_query(query_t* query, int id_worker) {
@@ -102,6 +96,14 @@ query_t* buscar_y_remover_query_por_id(t_lista* querys, int id) {
     }
     pthread_mutex_unlock(&querys->mutex);
     return NULL;
+}
+
+// Obtener nivel multiprocesamiento
+int obtener_cantidad_querys() {
+    pthread_mutex_lock(&lista_querys->mutex);
+    int cantidad = list_size(lista_querys->lista);
+    pthread_mutex_unlock(&lista_querys->mutex);
+    return cantidad;
 }
 
 // ========================================

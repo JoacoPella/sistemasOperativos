@@ -79,6 +79,7 @@ extern t_lista* lista_workers;
 //==============================
 extern sem_t sem_replanificar;
 extern t_lista* cola_ready;
+extern t_lista* cola_exec;
 
 typedef struct {
     query_t* query;

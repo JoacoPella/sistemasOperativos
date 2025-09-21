@@ -109,12 +109,17 @@ void atender_conexiones_master()
                         enviar_operacion(fd_cliente, respuestaOk);
 
                         // Crear y almacenar el Worker real
-                        int id_worker = atoi(worker_id); // Si el ID es numérico, si no, adapta esto
-                        crear_worker(id_worker, fd_cliente);
+                        int id_worker = atoi(worker_id); 
+                        worker_t* worker = crear_worker(id_worker, fd_cliente);
                         log_info(master_logger, "Worker creado y almacenado con ID interno %d", id_worker);
 
                         // Notificar al planificador
                         sem_post(&sem_replanificar);
+
+                        // Crear hilo para atender al Worker
+                        pthread_t hiloWorker;
+                        pthread_create(&hiloWorker, NULL, atender_worker, (void*)worker);
+                        pthread_detach(hiloWorker);
 
                     } else {
                         log_error(master_logger, "Error recibiendo ID de Worker (fd: %d)", fd_cliente);
