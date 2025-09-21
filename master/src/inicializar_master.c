@@ -80,9 +80,13 @@ void atender_conexiones_master()
                         log_info(master_logger, "Conexión de Query Control aceptada - ID: %s, Path: %s, Prioridad: %d (fd: %d)", query_id, query_path, priority, fd_cliente);
                         enviar_operacion(fd_cliente, respuestaOk);
 
-                        // Para Checkpoint 1, solo handshake; en futuros, crear thread para manejar la query
-                        // pthread_create(&hilo, NULL, atender_query_control, arg);
-                        // pthread_detach(hilo);
+                        // Crear y almacenar la query real
+                        query_t* nueva_query = crear_query(query_path, priority, fd_cliente);
+                        log_info(master_logger, "Query creada y almacenada con ID interno %d", nueva_query->id);
+                        
+                        // Notificar al planificador
+                        sem_post(&sem_replanificar);
+
                     } else {
                         log_error(master_logger, "Error recibiendo parámetros de Query Control (fd: %d)", fd_cliente);
                         enviar_operacion(fd_cliente, respuestaError);
@@ -104,9 +108,14 @@ void atender_conexiones_master()
                         log_info(master_logger, "Conexión de Worker aceptada - ID: %s (fd: %d)", worker_id, fd_cliente);
                         enviar_operacion(fd_cliente, respuestaOk);
 
-                        // Crear thread para manejar comunicación con Worker
-                        // pthread_create(&hilo, NULL, atender_worker, arg);
-                        // pthread_detach(hilo);
+                        // Crear y almacenar el Worker real
+                        int id_worker = atoi(worker_id); // Si el ID es numérico, si no, adapta esto
+                        crear_worker(id_worker, fd_cliente);
+                        log_info(master_logger, "Worker creado y almacenado con ID interno %d", id_worker);
+
+                        // Notificar al planificador
+                        sem_post(&sem_replanificar);
+
                     } else {
                         log_error(master_logger, "Error recibiendo ID de Worker (fd: %d)", fd_cliente);
                         enviar_operacion(fd_cliente, respuestaError);
