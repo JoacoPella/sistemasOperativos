@@ -5,6 +5,7 @@
 #include "gestor_query.h"
 #include "gestor_worker.h"
 #include "atender_worker.h"
+#include "atender_query.h"
 
 //===========================
 //==== HEADERS FUNCIONES ====

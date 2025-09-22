@@ -6,12 +6,14 @@ pthread_mutex_t mutex_id_query = PTHREAD_MUTEX_INITIALIZER;
 
 t_lista* lista_querys = NULL;
 t_lista* cola_ready = NULL; 
+t_lista* cola_exec = NULL;
 
 void inicializar_gestor_query(void) {
     id_query_global = 0; // Iniciar el ID global en 0
     pthread_mutex_init(&mutex_id_query, NULL);
     lista_querys = crear_lista(); // Crear la lista de queries
     cola_ready = crear_lista(); // Inicializar la cola de READY
+    cola_exec = crear_lista();
 }
 
 void destruir_gestor_query(void) {
@@ -20,6 +22,12 @@ void destruir_gestor_query(void) {
         list_destroy(cola_ready->lista); // Destruir la lista interna
         free(cola_ready);
         cola_ready = NULL;
+    }
+    if (cola_exec) {
+        pthread_mutex_destroy(&cola_exec->mutex);
+        list_destroy(cola_exec->lista); // Destruir la lista interna
+        free(cola_exec);
+        cola_exec = NULL;
     }
     destruir_lista_con_elementos(lista_querys, (void*)destruir_query);
     pthread_mutex_destroy(&mutex_id_query);
@@ -43,6 +51,7 @@ query_t* crear_query(char* path, int prioridad, int fd_query_control) {
     pthread_mutex_init(&nueva_query->mutex_interno, NULL);
     agregar_lista(lista_querys, nueva_query);
     agregar_lista(cola_ready, nueva_query);
+    sem_post(&sem_replanificar);
     return nueva_query;
 }
 
@@ -65,6 +74,7 @@ void asignar_worker_a_query(query_t* query, int id_worker) {
         pthread_mutex_lock(&query->mutex_interno);
         query->id_worker_asignado = id_worker;
         query->estado = EXEC;
+        agregar_lista(cola_exec, query);
         pthread_mutex_unlock(&query->mutex_interno);
     }
 }

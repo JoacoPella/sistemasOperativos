@@ -7,6 +7,7 @@
 
 void iniciar_planificador();
 void detener_planificador();
+void* ciclo_planificador(void* arg);
 
 datos_ejecucion_t* crear_datos_para_ejecucion(query_t* query, worker_t* worker);
 #endif // PLANIFICADOR_H

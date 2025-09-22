@@ -83,9 +83,12 @@ void atender_conexiones_master()
                         // Crear y almacenar la query real
                         query_t* nueva_query = crear_query(query_path, priority, fd_cliente);
                         log_info(master_logger, "Query creada y almacenada con ID interno %d", nueva_query->id);
-                        
-                        // Notificar al planificador
-                        sem_post(&sem_replanificar);
+
+                        // Crear hilo para atender al Worker
+                        pthread_t hiloQuery;
+                        pthread_create(&hiloQuery, NULL, atender_query, (void*)nueva_query);
+                        pthread_detach(hiloQuery);
+
 
                     } else {
                         log_error(master_logger, "Error recibiendo parámetros de Query Control (fd: %d)", fd_cliente);
@@ -112,9 +115,6 @@ void atender_conexiones_master()
                         int id_worker = atoi(worker_id); 
                         worker_t* worker = crear_worker(id_worker, fd_cliente);
                         log_info(master_logger, "Worker creado y almacenado con ID interno %d", id_worker);
-
-                        // Notificar al planificador
-                        sem_post(&sem_replanificar);
 
                         // Crear hilo para atender al Worker
                         pthread_t hiloWorker;

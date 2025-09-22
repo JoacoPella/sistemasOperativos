@@ -3,18 +3,22 @@
 void* atender_worker(void* args) {
     worker_t* worker = (worker_t*)args;
     int fd_worker = worker->fd;
-    int queryId;
+    int id_query;
+    int op;
 
     while (1) {
-        // int op = recibir_operacion(fd_worker);
+        sleep(5); // para test ;
+        op = QUERY_DOWN;
+        // op = recibir_operacion(fd_worker);
         (void) fd_worker;
-        int op = END; // Simulación para este ejemplo
+        // op = END; // Simulación para este ejemplo
+
 
         switch (op) {
             case END: {
                 // Query finalizada correctamente
-                int id_query_finalizada = recibir_entero(fd_worker, master_logger);
-                query_t* query = buscar_y_remover_query_por_id(cola_exec, id_query_finalizada);
+                id_query = recibir_entero(fd_worker, master_logger);
+                query_t* query = buscar_y_remover_query_por_id(cola_exec, id_query);
 
                 if (query) {
                     log_info(master_logger, "## Se terminó la Query %d en el Worker %d", query->id, worker->id);
@@ -27,7 +31,9 @@ void* atender_worker(void* args) {
                 break;
             }
             case QUERY_DOWN: {
-                int id_query = recibir_entero(fd_worker, master_logger);
+                // TODO: que lo reciba por socket
+                // id_query = recibir_entero(fd_worker, master_logger);
+                id_query = worker->query_asignada; 
 
                 // Remover la query de la cola de ejecución
                 query_t* query = buscar_y_remover_query_por_id(cola_exec, id_query);
@@ -36,7 +42,7 @@ void* atender_worker(void* args) {
                     cambiar_estado_query(query, EXIT);
 
                     // Remover la query de la lista global para actualizar el grado de multiprocesamiento
-                    eliminar_query_por_id(id_query);
+                    buscar_y_remover_query_por_id(lista_querys, id_query);
 
                     log_info(master_logger, "## Se desconecta un Query Control. Se finaliza la Query %d con prioridad %d. Nivel multiprocesamiento %d",
                         query->id, query->prioridad, obtener_cantidad_querys());
@@ -52,7 +58,7 @@ void* atender_worker(void* args) {
             }
             case -1: {
                 // Desconexión del Worker
-                int id_query = worker->query_asignada;
+                id_query = worker->query_asignada;
                 log_info(master_logger, "## Se desconecta el Worker %d - Se finaliza la Query %d - Cantidad total de Workers: %d", 
                     worker->id, id_query, obtener_cantidad_workers() - 1);
 
@@ -67,6 +73,7 @@ void* atender_worker(void* args) {
 
                 eliminar_worker_por_id(worker->id);
                 sem_post(&sem_replanificar); // Puede haber un worker menos, replanificar
+                return NULL; 
                 break;
             }
             default:
