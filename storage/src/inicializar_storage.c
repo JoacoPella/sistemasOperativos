@@ -38,6 +38,24 @@ void inicializar_configs()
     log_level = parse_log_level(config_get_string_value(storage_config, "LOG_LEVEL"));
 }
 
+void inicializar_superbloque() {
+    char* ruta_superbloque = string_from_format("%s/superblock.config", punto_montaje);
+    t_config* superblock_config = config_create(ruta_superbloque);
+    
+    if (superblock_config == NULL) {
+        log_error(storage_logger, "Error al leer superblock.config");
+        exit(EXIT_FAILURE);
+    }
+
+    fs_size = config_get_int_value(superblock_config, "FS_SIZE");
+    block_size = config_get_int_value(superblock_config, "BLOCK_SIZE");
+    
+    log_info(storage_logger, "Superbloque inicializado - FS_SIZE: %d, BLOCK_SIZE: %d", fs_size, block_size);
+    
+    config_destroy(superblock_config);
+    free(ruta_superbloque);
+}
+
 void iniciar_servidor_storage()
 {
     log_info(storage_logger, "Iniciando servidor Storage");
@@ -64,7 +82,13 @@ void atender_conexiones_storage()
                 if (worker_id != NULL)
                 {
                     log_info(storage_logger, "Conexión de Worker aceptada - ID: %s (fd: %d)", worker_id, cliente);
+                    
                     enviar_operacion(cliente, HANDSHAKE_OK);
+
+                    enviar_entero(cliente, storage_logger, fs_size);
+
+                    enviar_entero(cliente, storage_logger, block_size);
+                    
                     free(worker_id);
                 }
                 else
