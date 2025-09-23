@@ -12,6 +12,10 @@ extern char* punto_montaje;
 extern int retardo_operacion;
 extern int retardo_acceso_bloque;
 
+extern int fs_size;
+extern int block_size;
+
+
 extern t_log_level log_level;
 extern t_log* storage_logger;
 extern t_config* storage_config;
