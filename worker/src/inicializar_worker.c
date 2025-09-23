@@ -82,8 +82,15 @@ void recibir_handshake(int socket_fd, char *modulo)
     op_code result = recibir_operacion(socket_fd);
     if (result == HANDSHAKE_OK)
     {
-        log_info(worker_logger, "Handshake con %s completado", modulo);
-    }
+        if (strcmp(modulo, "Storage") == 0)
+        {
+            fs_size = recibir_entero(socket_fd, worker_logger);
+            tam_pagina = recibir_entero(socket_fd, worker_logger);
+            log_info(worker_logger, "Handshake con Storage completado - FS Size: %d, Tamaño de página: %d", fs_size, tam_pagina);
+
+        }
+        else log_info(worker_logger, "Handshake con %s completado", modulo);
+    }    
     else
     {
         log_error(worker_logger, "Handshake rechazado por %s", modulo);

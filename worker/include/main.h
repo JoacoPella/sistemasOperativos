@@ -2,7 +2,12 @@
 #define MAIN_H_
 
 #include "inicializar_worker.h"
-
+// Definición de variables globales declaradas en gestor_worker.h
+int tam_pagina;
+int fs_size;
+t_list* instrucciones;
+int pc;
+int current_query_id;
 //==============================
 //== ARCHIVO DE CONFIGURACION ==
 //==============================

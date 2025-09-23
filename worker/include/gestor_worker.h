@@ -17,14 +17,16 @@ extern int tam_memoria;
 extern int retardo_memoria;
 extern char* algoritmo_reemplazo;
 extern char* path_query;
+extern int tam_pagina;
+extern int fs_size;
 
 extern t_log_level log_level;
 extern t_log* worker_logger;
 extern t_config* worker_config;
 
-t_list* instrucciones;
-int pc; 
-int current_query_id;
+extern t_list* instrucciones;
+extern int pc;
+extern int current_query_id;
 //=========================
 //== ENUM INSTRUCCIONES  ==
 //=========================
@@ -40,5 +42,32 @@ typedef enum {
     END_OP, 
     INVALID
 } t_opcode;
+
+// ESTRUCTURAS PARA MEMORIA INTERNA
+struct t_tabla_de_paginas;
+
+typedef struct {
+    int nro_marco;
+    bool bit_presencia;
+    bool bit_modificado;
+    bool bit_uso;
+    time_t timestamp_ultimo_uso;
+} t_pagina;
+
+typedef struct {
+    char* file_tag_id; // es la clave para encontrar la tabla de paginas de un file:tag 
+    t_pagina* paginas;
+    int cant_paginas;
+} t_tabla_de_paginas;
+
+typedef struct {
+    bool esta_libre; // true si el marco esta libre, false si esta ocupado
+    struct t_tabla_de_paginas* tabla_dueña;
+    int nro_pagina_dueña;
+} t_marco;
+
+extern void* espacio_memoria_principal;
+extern t_marco* tabla_de_marcos;
+extern t_dictionary* tabla_paginas_global;
 
 #endif
