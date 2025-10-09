@@ -7,9 +7,9 @@
 //===========================
 //==== HEADERS FUNCIONES ====
 //===========================
-void inicializar_worker();
+void inicializar_worker(char* archivo_config_path);
 void inicializar_logs();
-void inicializar_configs();
+void inicializar_configs(char* archivo_config_path);
 void conectar_a_master(char *ip, char *puerto, int *fd_destino);
 void conectar_a_storage(char *ip, char *puerto, int *fd_destino);
 void enviar_handshake_worker_master(int socket_fd, char *worker_id);

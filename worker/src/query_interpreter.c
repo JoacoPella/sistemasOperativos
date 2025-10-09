@@ -22,6 +22,11 @@ void run_query_cycle()
         char **params = parse_params(linea, &param_count);
 
         ejecutar_instruccion(opcode, params, param_count);
+        // Parse opcode para log (ya tienes parse_opcode)
+        char *linea_dup = strdup(linea);
+        char *opcode_str = strtok(linea_dup, " ");
+        log_info(worker_logger, "## Query %d: - Instrucción realizada: %s", contexto->query_id, opcode_str);
+        free(linea_dup);
 
         liberar_params(params, param_count);
 
@@ -30,6 +35,12 @@ void run_query_cycle()
             log_info(worker_logger, "Query %d: Instrucción END ejecutada, finalizando ejecución.", contexto->query_id);
             break;
         }
+
+        // Parse opcode para log (ya tienes parse_opcode)
+        char *linea_dup = strdup(linea);
+        char *opcode_str = strtok(linea_dup, " ");
+        log_info(worker_logger, "## Query %d: - Instrucción realizada: %s", contexto->query_id, opcode_str);
+        free(linea_dup);
 
         contexto->pc++;
     }
@@ -268,15 +279,13 @@ void ejecutar_instruccion(t_opcode opcode, char **params, int param_count)
     }
 }
 
-void notificar_master_fin_query(int query_id)
+void notificar_master_fin_query(int query_id, bool error)
 {
-    // Ejemplo: enviar un código de operación y el query_id al Master
-    // Aquí debes usar tu protocolo de comunicación con Master
-    // Por ejemplo:
-    // enviar_operacion(fd_conexion_master, QUERY_FINALIZADA);
-    // enviar_int(fd_conexion_master, query_id);
-    log_info(worker_logger, "Query %d: Notificando al Master finalización de Query.", query_id);
+    enviar_operacion(fd_conexion_master, error ? QUERY_ERROR : QUERY_FINALIZADA);
+    enviar_entero(fd_conexion_master, worker_logger, query_id);
+    log_info(worker_logger, "Query %d: Notificando al Master finalización%s.", query_id, error ? " con error" : "");
 }
+
 
 void liberar_contexto()
 {

@@ -42,6 +42,8 @@ typedef enum
     ASIGNAR_QUERY, 
     EJECUTAR_QUERY,
     DESALOJAR_QUERY,
+    QUERY_ERROR,
+    QUERY_FINALIZADA,
 
     //op_code solicitudes WORKER --> STORAGE
     CREATE_FILE,
