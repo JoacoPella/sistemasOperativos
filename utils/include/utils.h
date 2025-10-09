@@ -52,7 +52,6 @@ typedef enum
     READ_BLOCK_STORAGE,  
     TAG_FILE,            
     COMMIT_TAG,          
-    FLUSH_BLOCK_STORAGE, 
     DELETE_TAG,
 
     //op_code respuesta STORAGE --> WORKER
