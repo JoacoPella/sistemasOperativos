@@ -29,5 +29,7 @@ t_list* instrucciones;
 int pc; 
 int current_query_id;
 t_query_context* contexto;
+int tam_pagina;
+int fs_size;
 
 #endif

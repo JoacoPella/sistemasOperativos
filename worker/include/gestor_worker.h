@@ -27,6 +27,9 @@ extern char* archivo_config;
 extern t_list* instrucciones;
 extern int pc; 
 extern int current_query_id;
+extern int tamano_pagina;
+extern int tam_pagina;
+extern int fs_size;
 
 //=================
 //== ESTRUCTURAS ==
