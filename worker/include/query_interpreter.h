@@ -4,22 +4,6 @@
 #include "gestor_worker.h"
 #include "instrucciones_worker.h"
 
-//=================
-//== ESTRUCTURAS ==
-//=================
-typedef enum {
-    CREATE, 
-    TRUNCATE, 
-    WRITE, 
-    READ, 
-    TAG, 
-    COMMIT, 
-    FLUSH, 
-    DELETE, 
-    END_OP, 
-    INVALID
-} t_opcode;
-
 //===========================
 //==== HEADERS FUNCIONES ====
 //===========================
@@ -28,7 +12,7 @@ t_opcode parse_opcode(const char* linea);
 char** parse_params(const char* linea, int* param_count);
 void liberar_params(char** params, int param_count);
 void ejecutar_instruccion(t_opcode opcode, char** params, int param_count);
-void notificar_master_fin_query(int query_id);
+void notificar_master_fin_query(int query_id, bool error);
 void liberar_contexto();
 void run_query_cycle();
 

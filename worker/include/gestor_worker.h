@@ -43,4 +43,47 @@ typedef struct {
 
 extern t_query_context* contexto;
 
+//=========================
+//== ENUM INSTRUCCIONES  ==
+//=========================
+typedef enum {
+    CREATE, 
+    TRUNCATE, 
+    WRITE, 
+    READ, 
+    TAG, 
+    COMMIT, 
+    FLUSH, 
+    DELETE, 
+    END_OP, 
+    INVALID
+} t_opcode;
+
+// ESTRUCTURAS PARA MEMORIA INTERNA
+struct t_tabla_de_paginas;
+
+typedef struct {
+    int nro_marco;
+    bool bit_presencia;
+    bool bit_modificado;
+    bool bit_uso;
+    time_t timestamp_ultimo_uso;
+} t_pagina;
+
+typedef struct {
+    char* file_tag_id; // es la clave para encontrar la tabla de paginas de un file:tag 
+    t_pagina* paginas;
+    int cant_paginas;
+} t_tabla_de_paginas;
+
+typedef struct {
+    bool esta_libre; // true si el marco esta libre, false si esta ocupado
+    struct t_tabla_de_paginas* tabla_dueña;
+    int nro_pagina_dueña;
+} t_marco;
+
+extern void* espacio_memoria_principal;
+extern t_marco* tabla_de_marcos;
+extern t_dictionary* tabla_paginas_global;
+
 #endif

@@ -3,6 +3,7 @@
 
 #include "gestor_worker.h"
 #include "query_interpreter.h"
+#include "memoria_interna.h" 
 
 //===========================
 //==== HEADERS FUNCIONES ====
