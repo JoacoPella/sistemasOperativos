@@ -182,4 +182,7 @@ bool crear_file_tag_en_memoria(char* file, char* tag, int tamanio) {
              file, tag, cant_paginas);
     return true;
 }
+<<<<<<< HEAD
 
+=======
+>>>>>>> worker-cpu

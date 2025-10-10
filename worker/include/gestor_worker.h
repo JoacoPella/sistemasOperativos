@@ -23,10 +23,34 @@ extern int fs_size;
 extern t_log_level log_level;
 extern t_log* worker_logger;
 extern t_config* worker_config;
+extern char* worker_id;
+extern char* archivo_config;
 
+extern t_list* instrucciones;
+extern int pc; 
+extern int current_query_id;
+extern int tamano_pagina;
+extern int tam_pagina;
+extern int fs_size;
+
+//=================
+//== ESTRUCTURAS ==
+//=================
+typedef struct {
+    int query_id;
+    int pc;
+    bool interrupcion; 
+    t_list* instrucciones;
+} t_query_context;
+
+extern t_query_context* contexto;
+
+<<<<<<< HEAD
 extern t_list* instrucciones;
 extern int pc;
 extern int current_query_id;
+=======
+>>>>>>> worker-cpu
 //=========================
 //== ENUM INSTRUCCIONES  ==
 //=========================

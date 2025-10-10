@@ -258,3 +258,20 @@ void protocolo_handshake_servidor(int socket) {
     }
 }
 
+void* recibir_buffer(int socket_fd, t_log* logger, int size) {
+    void* buffer = malloc(size);
+    if (buffer != NULL) {
+        if (recv(socket_fd, buffer, size, MSG_WAITALL) != size) {
+            log_error(logger, "Error recibiendo buffer. Se esperaban %d bytes.", size);
+            free(buffer);
+            return NULL;
+        }
+    }
+    return buffer;
+}
+
+void enviar_buffer(int socket_fd, t_log* logger, void* buffer, int size) {
+    if (send(socket_fd, buffer, size, 0) != size) {
+        log_error(logger, "Error enviando buffer. Se intentaron enviar %d bytes.", size);
+    }
+}

@@ -1,9 +1,9 @@
 #include "../include/inicializar_worker.h"
 
-void inicializar_worker()
+void inicializar_worker(char* archivo_config_path)  
 {
-    inicializar_configs();
-    inicializar_logs();
+    inicializar_logs();  
+    inicializar_configs(archivo_config_path);  
 }
 
 void inicializar_logs()
@@ -16,16 +16,14 @@ void inicializar_logs()
     }
 }
 
-void inicializar_configs()
+void inicializar_configs(char* archivo_config_path)
 {
-    worker_config = config_create("worker.config");
-
+    worker_config = config_create(archivo_config_path);  
     if (worker_config == NULL)
     {
-        log_error(worker_logger, "Ocurrio un error con las configs");
+        log_error(worker_logger, "Ocurrio un error con las configs: %s", archivo_config_path);
         exit(EXIT_FAILURE);
     }
-
     ip_master = config_get_string_value(worker_config, "IP_MASTER");
     puerto_master = config_get_string_value(worker_config, "PUERTO_MASTER");
     ip_storage = config_get_string_value(worker_config, "IP_STORAGE");
@@ -155,7 +153,6 @@ void esperar_instrucciones_master()
 
 void terminar_programa()
 {
-
     config_destroy(worker_config);
     log_destroy(worker_logger);
     liberar_conexion(fd_conexion_master);
