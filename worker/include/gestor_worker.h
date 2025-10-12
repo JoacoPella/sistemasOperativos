@@ -45,12 +45,9 @@ typedef struct {
 
 extern t_query_context* contexto;
 
-<<<<<<< HEAD
 extern t_list* instrucciones;
 extern int pc;
 extern int current_query_id;
-=======
->>>>>>> worker-cpu
 //=========================
 //== ENUM INSTRUCCIONES  ==
 //=========================

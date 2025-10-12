@@ -5,6 +5,7 @@
 #include "query_interpreter.h"
 #include "memoria_interna.h" 
 
+
 //===========================
 //==== HEADERS FUNCIONES ====
 //===========================
@@ -17,8 +18,8 @@ void enviar_handshake_worker_master(int socket_fd, char *worker_id);
 void enviar_handshake_worker_storage(int socket_fd, char *worker_id);
 void recibir_handshake(int socket_fd, char *modulo);
 void iniciar_conexiones_iniciales(char *worker_id);
-void terminar_programa();
 void esperar_instrucciones_master();
+void terminar_programa();
 void inicializar_contexto(int query_id, int initial_pc, const char *full_path);
 
 #endif

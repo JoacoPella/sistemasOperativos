@@ -1,5 +1,30 @@
 #include "../include/inicializar_worker.h"
 
+int fd_conexion_master;
+int fd_conexion_storage;
+
+char* ip_master;
+char* puerto_master;
+char* ip_storage;
+char* puerto_storage;
+int tam_memoria;
+int retardo_memoria;
+char* algoritmo_reemplazo;
+char* path_query;
+
+t_log_level log_level;
+t_log* worker_logger;
+t_config* worker_config;
+char* worker_id;
+char* archivo_config;
+
+t_list* instrucciones;
+int pc;
+int current_query_id;
+t_query_context* contexto;
+int tam_pagina;
+int fs_size;
+
 void inicializar_worker(char* archivo_config_path)  
 {
     inicializar_logs();  
@@ -132,13 +157,12 @@ void esperar_instrucciones_master()
             if (instrucciones == NULL || list_is_empty(instrucciones))
             {
                 log_error(worker_logger, "Error cargando instrucciones");
-                // Enviar error a Master (agregá en Paso 3)
                 free(full_path);
                 free(relative_path);
                 continue;
             }
 
-            run_query_cycle(); // Llamada al ciclo (de query_cycle.c)
+            run_query_cycle(); 
 
             list_destroy_and_destroy_elements(instrucciones, (void *)free);
             free(full_path);
