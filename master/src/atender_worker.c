@@ -56,6 +56,37 @@ void* atender_worker(void* args) {
                 sem_post(&sem_replanificar);
                 break;
             }
+            case READ: {
+                // Se asume que la query continua en ejecución
+                id_query = worker->query_asignada;
+
+                char* string_recibido = recibir_string(fd_worker, master_logger);
+                if (!string_recibido)
+                {
+                    log_error(master_logger, "Error al recibir string de la Query %d en el Worker %d", id_query, worker->id);
+                    continue;
+                }
+
+                log_info(master_logger, "## Se recibió un READ de la Query %d en el Worker %d: %s", id_query, worker->id, string_recibido);
+
+                // enviar al Query Control
+                query_t* query = buscar_y_remover_query_por_id(lista_querys, id_query);
+                if (query) {
+                    // Log según enunciado: reenvío al Query Control
+                    log_info(master_logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control", query->id, worker->id);
+
+                    enviar_operacion(query->fd_query_control, READ);
+                    enviar_string(query->fd_query_control, string_recibido, master_logger);
+
+                    // volver a agregar la query de forma segura (usa la función que protege con mutex)
+                    agregar_lista(lista_querys, query);
+                } else {
+                    log_error(master_logger, "No se encontró la Query id: %d, en Lista Global para enviar READ", id_query);
+                }
+
+                free(string_recibido);
+                break;
+            }
             case -1: {
                 // Desconexión del Worker
                 id_query = worker->query_asignada;

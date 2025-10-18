@@ -41,6 +41,7 @@ typedef enum
 
     // Master - Query Control
     WORKER_DOWN,    // Notifica que el worker se desconecto
+    READ,         // Solicita la lectura de datos
     
     // Master - Worker
     ASIGNACION_QUERY,   // Master notifica al Worker la asignacion de una query
