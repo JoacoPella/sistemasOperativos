@@ -76,7 +76,7 @@ void* atender_worker(void* args) {
                     log_info(master_logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control", query->id, worker->id);
 
                     enviar_operacion(query->fd_query_control, READ);
-                    enviar_string(query->fd_query_control, string_recibido, master_logger);
+                    enviar_string(query->fd_query_control, master_logger, string_recibido);
 
                     // volver a agregar la query de forma segura (usa la función que protege con mutex)
                     agregar_lista(lista_querys, query);
