@@ -2,6 +2,7 @@
 #define MAIN_H_
 
 #include "inicializar_query_control.h"
+#include "atender_master.h"
 
 //==============================
 //== ARCHIVO DE CONFIGURACION ==

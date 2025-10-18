@@ -70,6 +70,7 @@ void iniciar_conexion_con_master(char* archivo_config, char* archivo_query, int 
     enviar_handshake_query(fd_conexion_master, archivo_config, archivo_query, prioridad);
     recibir_handshake(fd_conexion_master);
     // Aquí podrías agregar lógica para esperar confirmación o cerrar, pero para checkpoint 1 basta con conexión
+    
 }
 
 void terminar_programa() {

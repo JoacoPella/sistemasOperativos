@@ -20,6 +20,11 @@ int main(int argc, char** argv) {
 
     iniciar_conexion_con_master(archivo_config, archivo_query, prioridad);
 
+    // Crear hilo para atender al Master
+    pthread_t hiloMaster;
+    pthread_create(&hiloMaster, NULL, atender_master, (void*)&fd_conexion_master);
+    pthread_detach(hiloMaster);
+
     terminar_programa();
 
     return 0;
