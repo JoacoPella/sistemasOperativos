@@ -2,6 +2,7 @@
 #define INICIALIZAR_WORKER_H_
 
 #include "gestor_storage.h"
+#include "atender_worker.h"
 
 //===========================
 //==== HEADERS FUNCIONES ====

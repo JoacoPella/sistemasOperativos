@@ -89,6 +89,11 @@ void atender_conexiones_storage()
 
                     enviar_entero(cliente, storage_logger, block_size);
                     
+                    // crear hilo para atender al worker
+                    pthread_t hilo_worker;
+                    pthread_create(&hilo_worker, NULL, (void*)atender_worker_storage, (void*)&cliente);
+                    pthread_detach(hilo_worker); // Detach para que los recursos se liberen automáticamente
+                    
                     free(worker_id);
                 }
                 else
