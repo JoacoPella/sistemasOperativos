@@ -20,6 +20,6 @@ void recibir_handshake(int socket_fd, char *modulo);
 void iniciar_conexiones_iniciales(char *worker_id);
 void esperar_instrucciones_master();
 void terminar_programa();
-void inicializar_contexto(int query_id, int initial_pc, const char *full_path);
+void inicializar_contexto(int query_id, int initial_pc, t_list* instrucciones_cargadas);
 
 #endif

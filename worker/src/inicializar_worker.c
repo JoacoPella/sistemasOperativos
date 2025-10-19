@@ -163,6 +163,8 @@ void esperar_instrucciones_master()
                 continue;
             }
 
+            inicializar_contexto(current_query_id, pc, instrucciones);
+
             run_query_cycle(); 
 
             list_destroy_and_destroy_elements(instrucciones, (void *)free);
@@ -174,6 +176,22 @@ void esperar_instrucciones_master()
             log_warning(worker_logger, "Operacion desconocida de Master: %d", operacion);
         }
     }
+}
+
+void inicializar_contexto(int query_id, int initial_pc, t_list* instrucciones_cargadas)
+{
+    // Si ya existía un contexto de una query anterior, lo liberamos
+    if (contexto != NULL) {
+        liberar_contexto();
+    }
+
+    contexto = malloc(sizeof(t_query_context));
+    contexto->query_id = query_id;
+    contexto->pc = initial_pc;
+    contexto->interrupcion = false;
+    contexto->instrucciones = instrucciones_cargadas;
+
+    log_info(worker_logger, "Contexto creado para Query %d con PC: %d", query_id, initial_pc);
 }
 
 void terminar_programa()

@@ -43,6 +43,7 @@ int obtener_nuevo_id() {
 query_t* crear_query(char* path, int prioridad, int fd_query_control) {
     query_t* nueva_query = malloc(sizeof(query_t));
     nueva_query->id = obtener_nuevo_id();
+    nueva_query->pc = 0;
     nueva_query->path = strdup(path);
     nueva_query->prioridad = prioridad;
     nueva_query->fd_query_control = fd_query_control;
