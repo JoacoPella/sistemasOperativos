@@ -7,11 +7,11 @@ void* atender_worker(void* args) {
     int op;
 
     while (1) {
-        sleep(5); // para test ;
-        op = QUERY_DOWN;
-        // op = recibir_operacion(fd_worker);
-        (void) fd_worker;
+        // sleep(5); // para test ;
+        // op = QUERY_DOWN;
+        // (void) fd_worker;
         // op = END; // Simulación para este ejemplo
+        op = recibir_operacion(fd_worker);
 
 
         switch (op) {
@@ -32,7 +32,7 @@ void* atender_worker(void* args) {
             }
             case QUERY_DOWN: {
                 // TODO: que lo reciba por socket
-                // id_query = recibir_entero(fd_worker, master_logger);
+                id_query = recibir_entero(fd_worker, master_logger);
                 id_query = worker->query_asignada; 
 
                 // Remover la query de la cola de ejecución
