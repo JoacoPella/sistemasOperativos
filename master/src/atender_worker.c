@@ -15,7 +15,7 @@ void* atender_worker(void* args) {
 
 
         switch (op) {
-            case END: {
+            case QUERY_FINALIZADA: {
                 // Query finalizada correctamente
                 id_query = recibir_entero(fd_worker, master_logger);
                 query_t* query = buscar_y_remover_query_por_id(cola_exec, id_query);
@@ -59,6 +59,7 @@ void* atender_worker(void* args) {
             case QUERY_READ_OK: {
                 // Se asume que la query continua en ejecución
                 id_query = worker->query_asignada;
+                char* file_tag = recibir_string(fd_worker, master_logger);
 
                 char* string_recibido = recibir_string(fd_worker, master_logger);
                 if (!string_recibido)
@@ -87,6 +88,7 @@ void* atender_worker(void* args) {
                 free(string_recibido);
                 break;
             }
+            // caso desalojo el id y el pc
             case -1: {
                 // Desconexión del Worker
                 id_query = worker->query_asignada;

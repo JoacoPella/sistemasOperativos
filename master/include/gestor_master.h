@@ -45,6 +45,7 @@ typedef struct {
     int id;
     char* path;
     int prioridad;
+    int pc;
     int fd_query_control;
     estado_query_t estado;
     int id_worker_asignado;

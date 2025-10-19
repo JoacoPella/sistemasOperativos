@@ -42,11 +42,11 @@ typedef enum
 
     // Master - Query Control
     WORKER_DOWN,    // Notifica que el worker se desconecto
+    END,                 // Worker da por finalizada la Query
     
     // Master - Worker
     ASIGNACION_QUERY,   // Master notifica al Worker la asignacion de una query
     QUERY_DOWN,         // Notifica que Query Control se desconecto
-    END,                 // Worker da por finalizada la Query
     DESALOJO_PC,
 
     //op_code WORKER
