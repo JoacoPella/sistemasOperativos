@@ -201,7 +201,7 @@ void execute_read(char **params, int param_count) {
     
     if (gestionar_acceso_paginado(file_tag, direccion_logica, buffer_lectura, tamanio_a_leer, false)) {
         buffer_lectura[tamanio_a_leer] = '\0';
-        enviar_operacion(fd_conexion_master, QUERY_LECTURA_OK);
+        enviar_operacion(fd_conexion_master, READ);
         enviar_entero(fd_conexion_master, worker_logger, contexto->query_id);
         enviar_string(fd_conexion_master, worker_logger, buffer_lectura);
     } else {

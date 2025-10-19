@@ -42,16 +42,15 @@ typedef enum
 
     // Master - Query Control
     WORKER_DOWN,    // Notifica que el worker se desconecto
-    READ,         // Solicita la lectura de datos
     
     // Master - Worker
     ASIGNACION_QUERY,   // Master notifica al Worker la asignacion de una query
     QUERY_DOWN,         // Notifica que Query Control se desconecto
     END,                 // Worker da por finalizada la Query
+    DESALOJO_PC,
 
     //op_code WORKER
     ASIGNAR_QUERY, 
-    EJECUTAR_QUERY,
     DESALOJAR_QUERY,
     QUERY_ERROR,
     QUERY_FINALIZADA,
@@ -75,9 +74,7 @@ typedef enum
     STORAGE_ERROR_ESCRITURA_FUERA_LIMITE,
 
     //op_code WORKER  --> MASTER 
-    QUERY_LECTURA_OK,
-    DESALOJO_PC,
-   
+    QUERY_READ_OK,  
 }op_code;
 
 //===========================

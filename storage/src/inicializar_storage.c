@@ -4,7 +4,7 @@ void inicializar_storage()
 {
     inicializar_configs();
     inicializar_logs();
-    inicializar_superbloque();
+    // inicializar_superbloque();
     iniciar_servidor_storage();
     atender_conexiones_storage();
 

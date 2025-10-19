@@ -1,14 +1,13 @@
 #include "../include/atender_master.h"
 
 void* atender_master(void* args) {
-    int fd_master;
     int op;
 
     while (1) {
-        op = recibir_operacion(fd_master);
+        op = recibir_operacion(fd_conexion_master);
 
         switch (op) {
-            case READ: {
+            case QUERY_READ_OK: {
                 char* payload = recibir_string(fd_conexion_master, query_control_logger);
                 if (payload) {
                     // ## Lectura realizada: File <File:Tag>, contenido: <CONTENIDO>
@@ -30,12 +29,12 @@ void* atender_master(void* args) {
             }
             case -1: {
                 // Desconexión del Master
-                log_info(query_control_logger, "Desconexión del Master %d", query->id);
+                log_info(query_control_logger, "Desconexión del Master");
                 pthread_exit(NULL);
                 break;
             }
             default:
-                log_warning(query_control_logger, "Operación <%d> desconocida recibida del Master %d", op, query->id);
+                log_warning(query_control_logger, "Operación <%d> desconocida recibida del Master ", op);
                 pthread_exit(NULL);
                 break;
         }

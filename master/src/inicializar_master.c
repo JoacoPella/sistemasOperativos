@@ -10,8 +10,8 @@ void inicializar_master() {
 
     sem_init(&sem_replanificar, 0, 0); // Inicializar el semáforo planificador
 
-    // iniciar_servidor_master();
-    // atender_conexiones_master();
+    iniciar_servidor_master();
+    atender_conexiones_master();
 }
 
 void inicializar_logs()

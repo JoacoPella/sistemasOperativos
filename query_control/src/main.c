@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
     // Crear hilo para atender al Master
     pthread_t hiloMaster;
     pthread_create(&hiloMaster, NULL, atender_master, (void*)&fd_conexion_master);
-    pthread_detach(hiloMaster);
+    pthread_join(hiloMaster,NULL);
 
     terminar_programa();
 

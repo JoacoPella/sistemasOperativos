@@ -91,9 +91,9 @@ void liberar_worker(worker_t* worker) {
 void notificar_asignacion_a_worker(worker_t* worker, query_t* query) {
     // TODO: aca se notifica al worker la asignacion de la query 
     
-    // enviar_operacion(worker->fd, ASIGNACION_QUERY);
-    // enviar_string(worker->fd, master_logger, query->path);
-    // enviar_entero(worker->fd, master_logger, query->fd_query_control);
+    enviar_operacion(worker->fd, ASIGNACION_QUERY);
+    enviar_string(worker->fd, master_logger, query->path);
+    enviar_entero(worker->fd, master_logger, query->fd_query_control);
 
     log_info(master_logger,"## Se envía la Query %d al Worker %d", query->id, worker->id);
 }

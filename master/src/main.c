@@ -9,7 +9,8 @@ int main(int argc, char* argv[]) {
 
     inicializar_master();
 
-    test_planificador_y_desalojo_query();
+    // test_planificador_y_desalojo_query();
+    iniciar_planificador();
 
     terminar_programa();
 
