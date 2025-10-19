@@ -40,7 +40,7 @@ void* ciclo_planificador(void* arg) {
 void iniciar_planificador() {
     planificador_activo = true;
     pthread_create(&hilo_planificador, NULL, ciclo_planificador, NULL);
-    
+    pthread_join(hilo_planificador, NULL);
 }
 
 void detener_planificador() {

@@ -14,7 +14,7 @@ void inicializar_master() {
     // crear un hilo para atender conexiones entrantes
     pthread_t hilo_conexiones;
     pthread_create(&hilo_conexiones, NULL, (void*)atender_conexiones_master, NULL);
-    pthread_join(hilo_conexiones, NULL);
+    pthread_detach(hilo_conexiones);
 }
 
 void inicializar_logs()
@@ -77,15 +77,14 @@ void* atender_conexiones_master()
                     // Recibir los 3 parámetros: path, priority, query_id
                     char* query_path = recibir_string(fd_cliente, master_logger);
                     int priority = recibir_entero(fd_cliente, master_logger);
-                    char* query_id = recibir_string(fd_cliente, master_logger);
 
-                    if (query_path != NULL && priority != -1 && query_id != NULL) {
-                        log_info(master_logger, "Conexión de Query Control aceptada - ID: %s, Path: %s, Prioridad: %d (fd: %d)", query_id, query_path, priority, fd_cliente);
-                        enviar_operacion(fd_cliente, respuestaOk);
-
+                    if (query_path != NULL && priority != -1) {
                         // Crear y almacenar la query real
                         query_t* nueva_query = crear_query(query_path, priority, fd_cliente);
                         log_info(master_logger, "Query creada y almacenada con ID interno %d", nueva_query->id);
+
+                        log_info(master_logger, "Conexión de Query Control aceptada - ID: %i, Path: %s, Prioridad: %d (fd: %d)", nueva_query->id, query_path, priority, fd_cliente);
+                        enviar_operacion(fd_cliente, respuestaOk);
 
                         // Crear hilo para atender al Worker
                         pthread_t hiloQuery;
@@ -101,7 +100,6 @@ void* atender_conexiones_master()
                     }
 
                     free(query_path);
-                    free(query_id);
                 }
                 break;
 

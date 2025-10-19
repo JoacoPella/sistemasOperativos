@@ -15,8 +15,8 @@ char* path_query;
 t_log_level log_level;
 t_log* worker_logger;
 t_config* worker_config;
-char* worker_id;
-char* archivo_config;
+char* worker_id = "1";
+char* archivo_config = "worker.config";
 
 t_list* instrucciones;
 int pc;
@@ -56,7 +56,8 @@ void inicializar_configs(char* archivo_config_path)
     tam_memoria = config_get_int_value(worker_config, "TAM_MEMORIA");
     retardo_memoria = config_get_int_value(worker_config, "RETARDO_MEMORIA");
     algoritmo_reemplazo = config_get_string_value(worker_config, "ALGORITMO_REEMPLAZO");
-    path_query = config_get_string_value(worker_config, "PATH_QUERIES");
+    path_query = config_get_string_value(worker_config, "PATH_SCRIPTS");
+    log_error(worker_logger,"Path de queries: %s\n", path_query);
     log_level = parse_log_level(config_get_string_value(worker_config, "LOG_LEVEL"));
 }
 

@@ -48,9 +48,9 @@ void enviar_handshake_query(int socket_fd, char* archivo_config, char* archivo_q
 
     enviar_operacion(socket_fd, handshake);
 
-    enviar_string(socket_fd, query_control_logger, archivo_config);
-    enviar_entero(socket_fd, query_control_logger, prioridad);
+    // enviar_string(socket_fd, query_control_logger, archivo_config);
     enviar_string(socket_fd, query_control_logger, archivo_query);
+    enviar_entero(socket_fd, query_control_logger, prioridad);
 }
 
 void recibir_handshake(int socket_fd) {
