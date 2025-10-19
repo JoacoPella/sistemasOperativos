@@ -74,7 +74,7 @@ void* atender_worker(void* args) {
                 query_t* query = buscar_y_remover_query_por_id(lista_querys, id_query);
                 if (query) {
                     // Log según enunciado: reenvío al Query Control
-                    log_info(master_logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control", query->id, worker->id);
+                    log_info(master_logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control tag:%s", query->id, worker->id, file_tag);
 
                     enviar_operacion(query->fd_query_control, QUERY_READ_OK);
                     enviar_string(query->fd_query_control, master_logger, string_recibido);

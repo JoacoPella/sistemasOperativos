@@ -14,7 +14,7 @@ void inicializar_master();
 void inicializar_logs();
 void inicializar_configs();
 void iniciar_servidor_master();
-void atender_conexiones_master();
+void* atender_conexiones_master();
 void terminar_programa();
 
 #endif

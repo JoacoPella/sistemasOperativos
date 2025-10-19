@@ -2,7 +2,6 @@
 
 void* atender_worker_storage(void* arg) {
     int fd = *((int*)arg);
-    free(arg);
 
     log_info(storage_logger, "Mock Storage: nueva conexión de Worker (fd=%d)", fd);
 
@@ -41,11 +40,10 @@ void* atender_worker_storage(void* arg) {
                 int pagina_idx = recibir_entero(fd, storage_logger);
 
                 // Para recibir buffer asumimos función recibir_buffer que devuelve puntero y setea tamaño
-                int tam_pagina = 0;
-                void* datos = recibir_buffer(fd, &tam_pagina, storage_logger);
+                void* datos = recibir_buffer(fd, storage_logger, block_size);
 
                 log_info(storage_logger, "Mock Storage: WRITE_BLOCK_STORAGE %s page %d size %d (fd=%d)",
-                         file_tag ? file_tag : "(null)", pagina_idx, tam_pagina, fd);
+                         file_tag ? file_tag : "(null)", pagina_idx, block_size, fd);
 
                 // Simular write exitoso -> STORAGE_OK
                 enviar_operacion(fd, STORAGE_OK);

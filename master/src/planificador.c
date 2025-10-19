@@ -5,9 +5,11 @@ static bool planificador_activo = true;
 
 void* ciclo_planificador(void* arg) {
     while (planificador_activo) {
+        log_info(master_logger, "ciclo_planificador");
         // deberia poner un semaforo para bloquear hasta que haya algo en READY o un worker libre
         sem_wait(&sem_replanificar);
 
+        log_info(master_logger, "ciclo_planificador 2 ");
         // 1. Verificar si hay queries en READY
         if (esta_vacia(cola_ready)) {
             log_info(master_logger, "No hay queries en estado READY");

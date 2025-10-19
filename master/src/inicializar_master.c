@@ -11,7 +11,10 @@ void inicializar_master() {
     sem_init(&sem_replanificar, 0, 0); // Inicializar el semáforo planificador
 
     iniciar_servidor_master();
-    atender_conexiones_master();
+    // crear un hilo para atender conexiones entrantes
+    pthread_t hilo_conexiones;
+    pthread_create(&hilo_conexiones, NULL, (void*)atender_conexiones_master, NULL);
+    pthread_join(hilo_conexiones, NULL);
 }
 
 void inicializar_logs()
@@ -51,7 +54,7 @@ void iniciar_servidor_master()
     log_debug(master_logger, "[MEMORIA] Servidor escuchando en puerto %s", puerto_escucha);
 }
 
-void atender_conexiones_master()
+void* atender_conexiones_master()
 {
     op_code respuestaOk = HANDSHAKE_OK;
     op_code respuestaError = HANDSHAKE_ERROR;
