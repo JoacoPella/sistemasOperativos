@@ -2,13 +2,11 @@
 
 void* atender_query(void* args) {
     query_t* query = (query_t*)args;
-    int fd_query_control;
+    int fd_query_control = query->fd_query_control;
     int op;
 
     while (1) {
-        sleep(3); // para testear conexion de worker
-        fd_query_control = query->fd_query_control;
-        (void) fd_query_control; // simulo usar fd
+        // sleep(3); // para testear conexion de worker
         op = recibir_operacion(fd_query_control);
 
         switch (op) {
@@ -34,8 +32,8 @@ void* atender_query(void* args) {
                     worker_t* worker = buscar_worker_por_id(query->id_worker_asignado);
                     if (worker) {
                         // TODO: notificar al worker
-                        // enviar_operacion(worker->fd, QUERY_DOWN);
-                        // enviar_entero(worker->fd, master_logger, query->id);
+                        enviar_operacion(worker->fd, QUERY_DOWN);
+                        enviar_entero(worker->fd, master_logger, query->id);
                     } else {
                         log_warning(master_logger, "No se encontró el Worker asignado a la Query %d para desalojar tras desconexión de Query Control", query->id);
                     }
