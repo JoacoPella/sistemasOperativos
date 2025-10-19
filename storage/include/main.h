@@ -17,4 +17,7 @@ t_log* storage_logger;
 t_config* storage_config;
 int socket_servidor;
 
+int fs_size;
+int block_size;
+
 #endif

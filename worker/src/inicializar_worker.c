@@ -1,9 +1,34 @@
 #include "../include/inicializar_worker.h"
 
-void inicializar_worker()
+int fd_conexion_master;
+int fd_conexion_storage;
+
+char* ip_master;
+char* puerto_master;
+char* ip_storage;
+char* puerto_storage;
+int tam_memoria;
+int retardo_memoria;
+char* algoritmo_reemplazo;
+char* path_query;
+
+t_log_level log_level;
+t_log* worker_logger;
+t_config* worker_config;
+char* worker_id;
+char* archivo_config;
+
+t_list* instrucciones;
+int pc;
+int current_query_id;
+t_query_context* contexto;
+int tam_pagina;
+int fs_size;
+
+void inicializar_worker(char* archivo_config_path)  
 {
-    inicializar_configs();
-    inicializar_logs();
+    inicializar_logs();  
+    inicializar_configs(archivo_config_path);  
 }
 
 void inicializar_logs()
@@ -16,16 +41,14 @@ void inicializar_logs()
     }
 }
 
-void inicializar_configs()
+void inicializar_configs(char* archivo_config_path)
 {
-    worker_config = config_create("worker.config");
-
+    worker_config = config_create(archivo_config_path);  
     if (worker_config == NULL)
     {
-        log_error(worker_logger, "Ocurrio un error con las configs");
+        log_error(worker_logger, "Ocurrio un error con las configs: %s", archivo_config_path);
         exit(EXIT_FAILURE);
     }
-
     ip_master = config_get_string_value(worker_config, "IP_MASTER");
     puerto_master = config_get_string_value(worker_config, "PUERTO_MASTER");
     ip_storage = config_get_string_value(worker_config, "IP_STORAGE");
@@ -82,8 +105,15 @@ void recibir_handshake(int socket_fd, char *modulo)
     op_code result = recibir_operacion(socket_fd);
     if (result == HANDSHAKE_OK)
     {
-        log_info(worker_logger, "Handshake con %s completado", modulo);
-    }
+        if (strcmp(modulo, "Storage") == 0)
+        {
+            fs_size = recibir_entero(socket_fd, worker_logger);
+            tam_pagina = recibir_entero(socket_fd, worker_logger);
+            log_info(worker_logger, "Handshake con Storage completado - FS Size: %d, Tamaño de página: %d", fs_size, tam_pagina);
+
+        }
+        else log_info(worker_logger, "Handshake con %s completado", modulo);
+    }    
     else
     {
         log_error(worker_logger, "Handshake rechazado por %s", modulo);
@@ -103,9 +133,50 @@ void iniciar_conexiones_iniciales(char *worker_id)
     recibir_handshake(fd_conexion_master, "Master");
 }
 
+void esperar_instrucciones_master()
+{
+    while (1)
+    {
+        op_code operacion = recibir_operacion(fd_conexion_master);
+        if (operacion <= 0)
+        {
+            log_error(worker_logger, "Desconexion o error con Master");
+            break;
+        }
+        if (operacion == ASIGNAR_QUERY)
+        { 
+            current_query_id = recibir_entero(fd_conexion_master, worker_logger);
+            char *relative_path = recibir_string(fd_conexion_master, worker_logger);
+            pc = recibir_entero(fd_conexion_master, worker_logger);
+
+            char *full_path = string_new();
+            string_append_with_format(&full_path, "%s/%s", path_query, relative_path);
+            log_info(worker_logger, "## Query %d: Se recibe la Query. El path de operaciones es: %s", current_query_id, full_path);
+
+            instrucciones = cargar_instrucciones(full_path);
+            if (instrucciones == NULL || list_is_empty(instrucciones))
+            {
+                log_error(worker_logger, "Error cargando instrucciones");
+                free(full_path);
+                free(relative_path);
+                continue;
+            }
+
+            run_query_cycle(); 
+
+            list_destroy_and_destroy_elements(instrucciones, (void *)free);
+            free(full_path);
+            free(relative_path);
+        }
+        else
+        {
+            log_warning(worker_logger, "Operacion desconocida de Master: %d", operacion);
+        }
+    }
+}
+
 void terminar_programa()
 {
-
     config_destroy(worker_config);
     log_destroy(worker_logger);
     liberar_conexion(fd_conexion_master);

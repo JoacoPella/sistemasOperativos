@@ -23,6 +23,7 @@
 #include <sys/types.h>
 #include <sys/mman.h>
 #include <fcntl.h>
+#include <time.h>
 
 
 //=================
@@ -46,7 +47,37 @@ typedef enum
     // Master - Worker
     ASIGNACION_QUERY,   // Master notifica al Worker la asignacion de una query
     QUERY_DOWN,         // Notifica que Query Control se desconecto
-    END                 // Worker da por finalizada la Query
+    END,                 // Worker da por finalizada la Query
+
+    //op_code WORKER
+    ASIGNAR_QUERY, 
+    EJECUTAR_QUERY,
+    DESALOJAR_QUERY,
+    QUERY_ERROR,
+    QUERY_FINALIZADA,
+
+    //op_code solicitudes WORKER --> STORAGE
+    CREATE_FILE,
+    TRUNCATE_FILE,
+    WRITE_BLOCK_STORAGE, 
+    READ_BLOCK_STORAGE,  
+    TAG_FILE,            
+    COMMIT_TAG,          
+    DELETE_TAG,
+
+    //op_code respuesta STORAGE --> WORKER
+    STORAGE_OK,
+    STORAGE_ERROR_FILE_INEXISTENTE,
+    STORAGE_ERROR_TAG_INEXISTENTE,
+    STORAGE_ERROR_ESPACIO_INSUFICIENTE,
+    STORAGE_ERROR_ESCRITURA_NO_PERMITIDA,
+    STORAGE_ERROR_LECTURA_FUERA_LIMITE,
+    STORAGE_ERROR_ESCRITURA_FUERA_LIMITE,
+
+    //op_code WORKER  --> MASTER 
+    QUERY_LECTURA_OK,
+    DESALOJO_PC,
+   
 }op_code;
 
 //===========================
@@ -64,5 +95,7 @@ void liberar_conexion(int socket_cliente);
 char* recibir_string(int socket_fd, t_log* logger);
 void enviar_string(int socket_fd, t_log* logger, char* string);
 void protocolo_handshake_servidor(int socket);
+void* recibir_buffer(int socket_fd, t_log* logger, int size);
+void enviar_buffer(int socket_fd, t_log* logger, void* buffer, int size);
 
 #endif

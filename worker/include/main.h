@@ -3,23 +3,4 @@
 
 #include "inicializar_worker.h"
 
-//==============================
-//== ARCHIVO DE CONFIGURACION ==
-//==============================
-int fd_conexion_master;
-int fd_conexion_storage;
-
-char* ip_master;
-char* puerto_master;
-char* ip_storage;
-char* puerto_storage;
-int tam_memoria;
-int retardo_memoria;
-char* algoritmo_reemplazo;
-char* path_query;
-
-t_log_level log_level;
-t_log* worker_logger;
-t_config* worker_config;
-
 #endif

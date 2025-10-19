@@ -1,0 +1,11 @@
+{
+    "CodeGPT.apiKey": "DeepSeek",
+    "files.associations": {
+        "utils.h": "c",
+        "memoria_interna.h": "c",
+        "gestor_worker.h": "c",
+        "inicializar_storage.h": "c",
+        "gestor_storage.h": "c",
+        "inicializar_worker.h": "c"
+    }
+}
