@@ -17,6 +17,5 @@ void execute_commit(char **params, int param_count);
 void execute_flush(char **params, int param_count);
 void execute_delete(char **params, int param_count);
 void execute_end_op(char **params, int param_count);
-//static void parse_file_tag(const char* file_tag_str, char** file, char** tag);
 
 #endif

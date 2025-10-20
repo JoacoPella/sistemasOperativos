@@ -280,8 +280,6 @@ void execute_commit(char **params, int param_count) {
     aplicar_retardo_memoria();
 }
 
-// Añade esta función en instrucciones_worker.c
-
 void execute_tag(char **params, int param_count)
 {
     if (param_count != 2) {

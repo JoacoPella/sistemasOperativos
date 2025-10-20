@@ -12,8 +12,8 @@ int main(int argc, char **argv)
     // // archivo_config = strdup(argv[1]); 
     // // worker_id = strdup(argv[2]);
 
-    // archivo_config = "worker.config"; 
-    // worker_id = "1";
+    archivo_config = "worker.config"; 
+    worker_id = "1";
 
     inicializar_worker(archivo_config); 
 

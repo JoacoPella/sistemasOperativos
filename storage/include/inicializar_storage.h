@@ -11,6 +11,7 @@ void inicializar_storage();
 void inicializar_logs();
 void inicializar_configs();
 void iniciar_servidor_storage();
+void inicializar_superbloque();
 void atender_conexiones_storage();
 void terminar_programa();
 

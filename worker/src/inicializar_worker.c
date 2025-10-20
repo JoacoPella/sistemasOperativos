@@ -3,32 +3,32 @@
 int fd_conexion_master;
 int fd_conexion_storage;
 
-char* ip_master;
-char* puerto_master;
-char* ip_storage;
-char* puerto_storage;
+char *ip_master;
+char *puerto_master;
+char *ip_storage;
+char *puerto_storage;
 int tam_memoria;
 int retardo_memoria;
-char* algoritmo_reemplazo;
-char* path_query;
+char *algoritmo_reemplazo;
+char *path_query;
 
 t_log_level log_level;
-t_log* worker_logger;
-t_config* worker_config;
-char* worker_id = "1";
-char* archivo_config = "worker.config";
+t_log *worker_logger;
+t_config *worker_config;
+char *worker_id = "1";
+char *archivo_config = "worker.config";
 
-t_list* instrucciones;
+t_list *instrucciones;
 int pc;
 int current_query_id;
-t_query_context* contexto;
+t_query_context *contexto;
 int tam_pagina;
 int fs_size;
 
-void inicializar_worker(char* archivo_config_path)  
+void inicializar_worker(char *archivo_config_path)
 {
-    inicializar_logs();  
-    inicializar_configs(archivo_config_path);  
+    inicializar_logs();
+    inicializar_configs(archivo_config_path);
 }
 
 void inicializar_logs()
@@ -41,9 +41,9 @@ void inicializar_logs()
     }
 }
 
-void inicializar_configs(char* archivo_config_path)
+void inicializar_configs(char *archivo_config_path)
 {
-    worker_config = config_create(archivo_config_path);  
+    worker_config = config_create(archivo_config_path);
     if (worker_config == NULL)
     {
         log_error(worker_logger, "Ocurrio un error con las configs: %s", archivo_config_path);
@@ -57,7 +57,7 @@ void inicializar_configs(char* archivo_config_path)
     retardo_memoria = config_get_int_value(worker_config, "RETARDO_MEMORIA");
     algoritmo_reemplazo = config_get_string_value(worker_config, "ALGORITMO_REEMPLAZO");
     path_query = config_get_string_value(worker_config, "PATH_SCRIPTS");
-    log_error(worker_logger,"Path de queries: %s\n", path_query);
+    log_debug(worker_logger, "Path de queries: %s\n", path_query);
     log_level = parse_log_level(config_get_string_value(worker_config, "LOG_LEVEL"));
 }
 
@@ -129,6 +129,12 @@ void iniciar_conexiones_iniciales(char *worker_id)
     enviar_handshake_worker_storage(fd_conexion_storage, worker_id);
     recibir_handshake(fd_conexion_storage, "Storage");
 
+    if (inicializar_memoria_interna() == NULL)
+    {
+        log_error(worker_logger, "No se pudo inicializar la memoria interna. Abortando worker.");
+        exit(EXIT_FAILURE);
+    }
+
     conectar_a_master(ip_master, puerto_master, &fd_conexion_master);
     enviar_handshake_worker_master(fd_conexion_master, worker_id);
     recibir_handshake(fd_conexion_master, "Master");
@@ -145,7 +151,7 @@ void esperar_instrucciones_master()
             break;
         }
         if (operacion == ASIGNAR_QUERY)
-        { 
+        {
             current_query_id = recibir_entero(fd_conexion_master, worker_logger);
             char *relative_path = recibir_string(fd_conexion_master, worker_logger);
             pc = recibir_entero(fd_conexion_master, worker_logger);
@@ -165,7 +171,7 @@ void esperar_instrucciones_master()
 
             inicializar_contexto(current_query_id, pc, instrucciones);
 
-            run_query_cycle(); 
+            run_query_cycle();
 
             list_destroy_and_destroy_elements(instrucciones, (void *)free);
             free(full_path);
@@ -178,10 +184,11 @@ void esperar_instrucciones_master()
     }
 }
 
-void inicializar_contexto(int query_id, int initial_pc, t_list* instrucciones_cargadas)
+void inicializar_contexto(int query_id, int initial_pc, t_list *instrucciones_cargadas)
 {
     // Si ya existía un contexto de una query anterior, lo liberamos
-    if (contexto != NULL) {
+    if (contexto != NULL)
+    {
         liberar_contexto();
     }
 

@@ -2,12 +2,17 @@
 
 void inicializar_storage()
 {
+    // 1. Leer la configuración principal del programa.
     inicializar_configs();
+    // 2. Iniciar los logs para poder registrar todo.
     inicializar_logs();
-    // inicializar_superbloque();
-    iniciar_servidor_storage();
-    atender_conexiones_storage();
+    // 3. ¡LEER EL SUPERBLOQUE AHORA! Con esto cargamos los tamaños del FS.
+    inicializar_superbloque(); 
 
+    // 4. Con toda la configuración ya cargada, iniciamos el servidor.
+    iniciar_servidor_storage();
+    // 5. Y finalmente, nos ponemos a atender las conexiones.
+    atender_conexiones_storage();
 }
 
 void inicializar_logs()
@@ -84,15 +89,16 @@ void atender_conexiones_storage()
                     log_info(storage_logger, "Conexión de Worker aceptada - ID: %s (fd: %d)", worker_id, cliente);
                     
                     enviar_operacion(cliente, HANDSHAKE_OK);
-
+                    log_warning(storage_logger, "valor de fs_size: %i", fs_size);
                     enviar_entero(cliente, storage_logger, fs_size);
-
+                    log_warning(storage_logger, "valor de block_size: %i", block_size);
                     enviar_entero(cliente, storage_logger, block_size);
                     
                     // crear hilo para atender al worker
                     pthread_t hilo_worker;
                     pthread_create(&hilo_worker, NULL, (void*)atender_worker_storage, (void*)&cliente);
                     pthread_join(hilo_worker, NULL); // Detach para que los recursos se liberen automáticamente
+                    /* no seria pthread_detach(hilo_worker); */
                     
                     free(worker_id);
                 }

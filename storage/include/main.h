@@ -15,6 +15,7 @@ int retardo_acceso_bloque;
 t_log_level log_level;
 t_log* storage_logger;
 t_config* storage_config;
+t_config* superblock_config;
 int socket_servidor;
 
 int fs_size;

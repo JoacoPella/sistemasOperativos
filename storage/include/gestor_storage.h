@@ -19,6 +19,7 @@ extern int block_size;
 extern t_log_level log_level;
 extern t_log* storage_logger;
 extern t_config* storage_config;
+extern t_config* superblock_config;
 extern int socket_servidor;
 
 extern int fs_size;
