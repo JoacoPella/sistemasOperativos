@@ -173,7 +173,7 @@ void esperar_instrucciones_master()
 
             run_query_cycle();
 
-            list_destroy_and_destroy_elements(instrucciones, (void *)free);
+            //list_destroy_and_destroy_elements(instrucciones, (void *)free);
             free(full_path);
             free(relative_path);
         }

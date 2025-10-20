@@ -181,7 +181,6 @@ void liberar_contexto()
     {
         if (contexto->instrucciones != NULL)
         {
-            // La función de la commons library es más segura para esto
             list_destroy_and_destroy_elements(contexto->instrucciones, free);
         }
         free(contexto);
