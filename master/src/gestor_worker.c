@@ -118,3 +118,13 @@ int obtener_cantidad_workers() {
     pthread_mutex_unlock(&lista_workers->mutex);
     return cantidad;
 }
+
+void enviar_senal_desalojo(int id_worker) {
+    worker_t* worker = buscar_worker_por_id(id_worker);
+    if (worker) {
+        enviar_operacion(worker->fd, DESALOJAR_QUERY);
+        log_info(master_logger, "Señal de desalojo enviada al Worker %d", worker->id);
+    } else {
+        log_warning(master_logger, "No se encontró el Worker %d para enviar señal de desalojo", id_worker);
+    }
+}

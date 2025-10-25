@@ -15,5 +15,8 @@ void destruir_gestor_query();
 query_t* buscar_query_ready();
 query_t* buscar_y_remover_query_por_id(t_lista* querys, int id);
 int obtener_cantidad_querys();
+query_t* remover_query_mayor_prioridad_ready();
+query_t* get_query_mayor_prioridad_ready();
+query_t* get_query_menor_prioridad_exec(int prioridad);
 
 #endif // GESTOR_QUERY_H

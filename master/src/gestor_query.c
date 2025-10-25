@@ -85,10 +85,56 @@ query_t* buscar_query_ready() {
     if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
         return pop_lista(cola_ready);
     } else {
-        // Implementar lógica para PRIORIDADES
-        
+        return remover_query_mayor_prioridad_ready();
     }
     return NULL;
+}
+
+// dado una prioridad, devuelve la query en exec con menor prioridad
+query_t* get_query_menor_prioridad_exec(int prioridad) {
+    pthread_mutex_lock(&cola_exec->mutex);
+    query_t* menor = NULL;
+    for (int i = 0; i < cola_exec->lista->elements_count; i++) {
+        query_t* query = list_get(cola_exec->lista, i);
+        if (query->prioridad < prioridad) {
+            if (!menor || query->prioridad < menor->prioridad) {
+                menor = query;
+            }
+        }
+    }
+    pthread_mutex_unlock(&cola_exec->mutex);
+    return menor;
+}
+
+query_t* remover_query_mayor_prioridad_ready() {
+    pthread_mutex_lock(&cola_ready->mutex);
+    query_t* mayor = NULL;
+    int idx_mayor = -1;
+    for (int i = 0; i < cola_ready->lista->elements_count; i++) {
+        query_t* query = list_get(cola_ready->lista, i);
+        if (!mayor || query->prioridad > mayor->prioridad) {
+            mayor = query;
+            idx_mayor = i;
+        }   
+    }
+    if (idx_mayor != -1) {
+        list_remove(cola_ready->lista, idx_mayor);
+    }
+    pthread_mutex_unlock(&cola_ready->mutex);
+    return mayor;
+}
+
+query_t* get_query_mayor_prioridad_ready() {
+    pthread_mutex_lock(&cola_ready->mutex);
+    query_t* mayor = NULL;
+    for (int i = 0; i < cola_ready->lista->elements_count; i++) {
+        query_t* query = list_get(cola_ready->lista, i);
+        if (!mayor || query->prioridad > mayor->prioridad) {
+            mayor = query;
+        }   
+    }
+    pthread_mutex_unlock(&cola_ready->mutex);
+    return mayor;
 }
 
 // // buscar_query_por_id

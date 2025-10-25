@@ -5,11 +5,11 @@ static bool planificador_activo = true;
 
 void* ciclo_planificador(void* arg) {
     while (planificador_activo) {
-        log_info(master_logger, "ciclo_planificador");
+        log_info(master_logger, "Esperando evento de replanificación...");
         // deberia poner un semaforo para bloquear hasta que haya algo en READY o un worker libre
         sem_wait(&sem_replanificar);
 
-        log_info(master_logger, "ciclo_planificador 2 ");
+        log_info(master_logger, "Replanificando...");
         // 1. Verificar si hay queries en READY
         if (esta_vacia(cola_ready)) {
             log_info(master_logger, "No hay queries en estado READY");
@@ -18,11 +18,24 @@ void* ciclo_planificador(void* arg) {
 
         // 2. Buscar workers libres
         worker_t* worker = buscar_worker_libre();
-        if (worker == NULL) {
+        if (!worker) {
             log_info(master_logger, "No hay workers libres");
-            continue;
+
+            if (strcmp(algoritmo_planificacion, "PRIORIDADES") == 0) {
+                log_info(master_logger, "Evaluando posible desalojo...");
+
+                query_t* ref = get_query_mayor_prioridad_ready();
+                query_t* a_desalojar = get_query_menor_prioridad_exec(ref->prioridad);
+
+                if (!a_desalojar) 
+                    log_info(master_logger, "No hay queries de menor prioridad en ejecución para desalojar");
+                else 
+                    enviar_senal_desalojo(a_desalojar->worker_asignado);
+            }
+            continue; // si no hay worker siempre implica replanificar
         }
-        // 3. Buscar la query READY 
+
+        // 3. Buscar la query READY
         query_t* query = buscar_query_ready();
 
         // 4. Asinacciones
