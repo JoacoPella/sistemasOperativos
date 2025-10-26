@@ -8,22 +8,38 @@ static void parse_file_tag(const char* file_tag_str, char** file, char** tag) {
     *tag = strdup(strtok(NULL, ":"));
     free(copia);
 }
-
-// Función auxiliar para enviar una solicitud simple a Storage y manejar la respuesta.
-static bool enviar_solicitud_storage_simple(op_code operacion, const char* file_tag) {
-    enviar_operacion(fd_conexion_storage, operacion);
-    enviar_string(fd_conexion_storage, worker_logger, (char*)file_tag);
-
+ 
+static bool manejar_respuesta_storage(const char* operacion_str, const char* file_tag_1, const char* file_tag_2) {
     op_code respuesta = recibir_operacion(fd_conexion_storage);
+
     if (respuesta == STORAGE_OK) {
         return true;
-    } else {
-        log_error(worker_logger, "## Query %d: Storage devolvió error para la operación en %s.", contexto->query_id, file_tag);
-        notificar_master_fin_query(contexto->query_id, true);
-        return false;
     }
-}
 
+    // Si hay error, loguear y notificar al master
+    switch(respuesta) {
+        case STORAGE_ERROR_FILE_PREEXISTENTE:
+            log_error(worker_logger, "## Query %d: Error en %s - El File:Tag '%s' ya existe.", contexto->query_id, operacion_str, file_tag_1);
+            break;
+        case STORAGE_ERROR_TAG_INEXISTENTE:
+             log_error(worker_logger, "## Query %d: Error en %s - El File:Tag '%s' no existe.", contexto->query_id, operacion_str, file_tag_1);
+            break;
+        case STORAGE_ERROR_ESCRITURA_NO_PERMITIDA:
+            log_error(worker_logger, "## Query %d: Error en %s - El File:Tag '%s' está confirmado (COMMITED).", contexto->query_id, operacion_str, file_tag_1);
+            break;
+        case STORAGE_ERROR_ESPACIO_INSUFICIENTE:
+            log_error(worker_logger, "## Query %d: Error en %s - Espacio insuficiente en Storage.", contexto->query_id, operacion_str);
+            break;
+        case STORAGE_ERROR_ESCRITURA_FUERA_LIMITE:
+            log_error(worker_logger, "## Query %d: Error en %s - Acceso fuera de los límites del archivo '%s'.", contexto->query_id, operacion_str, file_tag_1);
+            break;
+        default:
+            log_error(worker_logger, "## Query %d: Error inesperado del Storage para %s en '%s'.", contexto->query_id, operacion_str, file_tag_1);
+            break;
+    }
+    notificar_master_fin_query(contexto->query_id, true);
+    return false;
+}
 // =================================================================
 // =================== INSTRUCCIONES SIMPLES =======================
 // =================================================================
@@ -36,11 +52,15 @@ void execute_create(char **params, int param_count) {
     }
     char* file_tag = params[0];
 
-    if (enviar_solicitud_storage_simple(CREATE_FILE, file_tag)) {
+    enviar_operacion(fd_conexion_storage, CREATE_FILE);
+    enviar_string(fd_conexion_storage, worker_logger, file_tag);
+    enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
+
+    if (manejar_respuesta_storage("CREATE", file_tag, NULL)) {
         log_info(worker_logger, "## Query %d: Instrucción CREATE (%s) realizada.", contexto->query_id, file_tag);
         char *file, *tag;
         parse_file_tag(file_tag, &file, &tag);
-        crear_tabla_paginas(file, tag, 0); // Archivo nuevo tiene 0 páginas
+        crear_o_actualizar_tabla_paginas(file, tag, 0); // Archivo nuevo tiene 0 páginas
         free(file); free(tag);
     }
     aplicar_retardo_memoria();
@@ -58,22 +78,14 @@ void execute_truncate(char **params, int param_count) {
     enviar_operacion(fd_conexion_storage, TRUNCATE_FILE);
     enviar_string(fd_conexion_storage, worker_logger, file_tag);
     enviar_entero(fd_conexion_storage, worker_logger, nuevo_tamanio);
+    enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
 
-    op_code respuesta = recibir_operacion(fd_conexion_storage);
-    if (respuesta == STORAGE_OK) {
+    if (manejar_respuesta_storage("TRUNCATE", file_tag, NULL)) {
         log_info(worker_logger, "## Query %d: Instrucción TRUNCATE (%s a %d bytes) realizada.", contexto->query_id, file_tag, nuevo_tamanio);        
-        // Si la tabla ya existe, la liberamos para crear la nueva con el tamaño correcto.
-        liberar_tabla_paginas_file_tag(file_tag);
-        
         char *file, *tag;
         parse_file_tag(file_tag, &file, &tag);
-        // Creamos la nueva tabla de páginas con la cantidad de páginas actualizada.
-        int cant_paginas = (nuevo_tamanio + tam_pagina - 1) / tam_pagina;
-        crear_tabla_paginas(file, tag, cant_paginas);
+        crear_o_actualizar_tabla_paginas(file, tag, nuevo_tamanio);
         free(file); free(tag);
-    } else {
-        log_error(worker_logger, "## Query %d: Storage devolvió error para TRUNCATE (%s).", contexto->query_id, file_tag);
-        notificar_master_fin_query(contexto->query_id, true);
     }
     aplicar_retardo_memoria();
 }
@@ -86,7 +98,11 @@ void execute_delete(char **params, int param_count) {
     }
     char* file_tag = params[0];
 
-    if (enviar_solicitud_storage_simple(DELETE_TAG, file_tag)) {
+    enviar_operacion(fd_conexion_storage, DELETE_TAG);
+    enviar_string(fd_conexion_storage, worker_logger, file_tag);
+    enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
+
+    if (manejar_respuesta_storage("DELETE", file_tag, NULL)) {
         log_info(worker_logger, "## Query %d: Instrucción DELETE (%s) realizada.", contexto->query_id, file_tag);
         liberar_tabla_paginas_file_tag(file_tag);
     }
@@ -104,13 +120,13 @@ static void* traducir_direccion_logica(const char* file_tag, t_tabla_de_paginas*
     int offset_en_pagina = direccion_logica % tam_pagina;
 
     if (nro_pagina >= tabla->cant_paginas) {
-        log_error(worker_logger, "Acceso a memoria: Segmentation Fault. Dirección lógica %d fuera de los límites del archivo.", direccion_logica);
+        log_error(worker_logger, "## Query %d: Segmentation Fault. Dirección lógica %d fuera de los límites del archivo '%s'.", contexto->query_id, direccion_logica, file_tag);
         return NULL;
     }
 
     if (!tabla->paginas[nro_pagina].bit_presencia) {
         if (manejar_page_fault(file_tag, nro_pagina, tabla) == -1) {
-            log_error(worker_logger, "Acceso a memoria: No se pudo manejar el page fault. Abortando.");
+            log_error(worker_logger, "## Query %d: No se pudo manejar el page fault para la página %d de '%s'.", contexto->query_id, nro_pagina, file_tag);
             return NULL;
         }
     }
@@ -127,7 +143,7 @@ static bool gestionar_acceso_paginado(const char* file_tag, int direccion_logica
     free(file); free(tag);
 
     if (tabla == NULL) {
-        log_error(worker_logger, "Acceso a memoria: No se encontró la tabla de páginas para %s", file_tag);
+        log_error(worker_logger, "## Query %d: No se encontró la tabla de páginas para %s", contexto->query_id, file_tag);
         return false;
     }
 
@@ -188,14 +204,14 @@ void execute_write(char **params, int param_count) {
 }
 
 void execute_read(char **params, int param_count) {
-    if (param_count != 2) {
-        log_error(worker_logger, "READ: Parámetros incorrectos. Se esperaban 2.");
+    if (param_count != 3) {
+        log_error(worker_logger, "READ: Parámetros incorrectos. Se esperaban 3.");
         notificar_master_fin_query(contexto->query_id, true);
         return;
     }
     char* file_tag = params[0];
-    int tamanio_a_leer = atoi(params[1]);
-    int direccion_logica = 0; // READ siempre lee desde el inicio
+    int direccion_logica = atoi(params[1]);
+    int tamanio_a_leer = atoi(params[2]);
 
     char* buffer_lectura = malloc(tamanio_a_leer + 1);
     
@@ -245,6 +261,7 @@ void execute_flush(char **params, int param_count) {
             enviar_string(fd_conexion_storage, worker_logger, file_tag);
             enviar_entero(fd_conexion_storage, worker_logger, i);
             enviar_buffer(fd_conexion_storage, worker_logger, direccion_fisica, tam_pagina);
+            enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
 
             if (recibir_operacion(fd_conexion_storage) == STORAGE_OK) {
                 tabla->paginas[i].bit_modificado = false;
@@ -270,12 +287,10 @@ void execute_commit(char **params, int param_count) {
     
     enviar_operacion(fd_conexion_storage, COMMIT_TAG);
     enviar_string(fd_conexion_storage, worker_logger, file_tag);
+    enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
 
-    if (recibir_operacion(fd_conexion_storage) == STORAGE_OK) {
+    if (manejar_respuesta_storage("COMMIT", file_tag, NULL)) {
         // El log de "Instrucción realizada" ya se hace en el ciclo principal.
-    } else {
-        log_error(worker_logger, "COMMIT: Storage devolvió error para %s.", file_tag);
-        notificar_master_fin_query(contexto->query_id, true);
     }
     aplicar_retardo_memoria();
 }
@@ -295,16 +310,12 @@ void execute_tag(char **params, int param_count)
     enviar_operacion(fd_conexion_storage, TAG_FILE);
     enviar_string(fd_conexion_storage, worker_logger, origen_file_tag);
     enviar_string(fd_conexion_storage, worker_logger, destino_file_tag);
+    enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
 
     // 2. Esperar respuesta de Storage
-    op_code respuesta = recibir_operacion(fd_conexion_storage);
-
-    if (respuesta == STORAGE_OK) {
+    if (manejar_respuesta_storage("TAG", origen_file_tag, destino_file_tag)) {
         // Nota: No es necesario crear una tabla de páginas aquí. Se creará si se
         // realiza un TRUNCATE, o sus páginas se cargarán bajo demanda con READ/WRITE.
-    } else {
-        log_error(worker_logger, "TAG: Storage devolvió error para de '%s' a '%s'.", origen_file_tag, destino_file_tag);
-        notificar_master_fin_query(contexto->query_id, true);
     }
     
     aplicar_retardo_memoria();

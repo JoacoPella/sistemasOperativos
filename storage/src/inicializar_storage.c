@@ -1,15 +1,27 @@
 #include "../include/inicializar_storage.h"
 
-void inicializar_storage()
-{
-    // 1. Leer la configuración principal del programa.
-    inicializar_configs();
-    // 2. Iniciar los logs para poder registrar todo.
-    inicializar_logs();
-    // 3. ¡LEER EL SUPERBLOQUE AHORA! Con esto cargamos los tamaños del FS.
-    inicializar_superbloque(); 
+// Definición de variables globales
+char* puerto_storage;
+char* fresh_start;
+char* punto_montaje;
+int retardo_operacion;
+int retardo_acceso_bloque;
+t_log_level log_level;
+t_log* storage_logger;
+t_config* storage_config;
+t_config* superblock_config;
+int socket_servidor;
 
-    // 4. Con toda la configuración ya cargada, iniciamos el servidor.
+void inicializar_storage(char* path)
+{
+    // 1. Leer la configuración y luego iniciar los logs.
+    inicializar_configs(path);
+    inicializar_logs();
+
+    // 3. Inicializar las estructuras del File System (formatear o cargar).
+    inicializar_filesystem(punto_montaje, fresh_start);
+
+    // 4. Con la configuración y el FS listos, iniciamos el servidor.
     iniciar_servidor_storage();
     // 5. Y finalmente, nos ponemos a atender las conexiones.
     atender_conexiones_storage();
@@ -17,7 +29,15 @@ void inicializar_storage()
 
 void inicializar_logs()
 {
-    storage_logger = log_create("storage_logger.log", "storage_logger.log", true, log_level);
+    // Primero parseamos el nivel de log desde el config
+    char* log_level_str = config_get_string_value(storage_config, "LOG_LEVEL");
+    if (log_level_str == NULL) {
+        // Valor por defecto si no se encuentra
+        log_level = LOG_LEVEL_INFO;
+    } else {
+        log_level = log_level_from_string(log_level_str);
+    }
+    storage_logger = log_create("storage_logger.log", "Storage", true, log_level);
     if (storage_logger == NULL)
     {
         log_error(storage_logger, "Ocurrió un error con el storage_logger");
@@ -25,40 +45,16 @@ void inicializar_logs()
     }
 }
 
-void inicializar_configs()
+void inicializar_configs(char* path)
 {
-    storage_config = config_create("storage.config");
-
-    if (storage_config == NULL)
-    {
-        log_error(storage_logger, "Ocurrio un error con las configs");
-        exit(EXIT_FAILURE);
-    }
+    storage_config = config_create(path);
 
     puerto_storage = config_get_string_value(storage_config, "PUERTO_ESCUCHA");
     fresh_start = config_get_string_value(storage_config, "FRESH_START");
     punto_montaje = config_get_string_value(storage_config, "PUNTO_MONTAJE");
     retardo_operacion = config_get_int_value(storage_config, "RETARDO_OPERACION");
     retardo_acceso_bloque = config_get_int_value(storage_config, "RETARDO_ACCESO_BLOQUE");
-    log_level = parse_log_level(config_get_string_value(storage_config, "LOG_LEVEL"));
-}
-
-void inicializar_superbloque() {
-    char* ruta_superbloque = string_from_format("%s/superblock.config", punto_montaje);
-    t_config* superblock_config = config_create(ruta_superbloque);
-    
-    if (superblock_config == NULL) {
-        log_error(storage_logger, "Error al leer superblock.config");
-        exit(EXIT_FAILURE);
-    }
-
-    fs_size = config_get_int_value(superblock_config, "FS_SIZE");
-    block_size = config_get_int_value(superblock_config, "BLOCK_SIZE");
-    
-    log_info(storage_logger, "Superbloque inicializado - FS_SIZE: %d, BLOCK_SIZE: %d", fs_size, block_size);
-    
-    config_destroy(superblock_config);
-    free(ruta_superbloque);
+    log_level = log_level_from_string(config_get_string_value(storage_config, "LOG_LEVEL"));
 }
 
 void iniciar_servidor_storage()
@@ -77,43 +73,55 @@ void atender_conexiones_storage()
 {
     while (1)
     {
-        int cliente = esperar_cliente(socket_servidor, storage_logger, "Nueva conexión de Worker");
-        if (cliente != -1)
+        int* cliente_fd_ptr = malloc(sizeof(int));
+        *cliente_fd_ptr = esperar_cliente(socket_servidor, storage_logger, "Nueva conexión entrante");
+
+        if (*cliente_fd_ptr != -1)
         {
-            op_code code_op = recibir_operacion(cliente);
+            op_code code_op = recibir_operacion(*cliente_fd_ptr);
             if (code_op == HANDSHAKE_STORAGE)
             {
-                char *worker_id = recibir_string(cliente, storage_logger);
+                char *worker_id = recibir_string(*cliente_fd_ptr, storage_logger);
                 if (worker_id != NULL)
                 {
-                    log_info(storage_logger, "Conexión de Worker aceptada - ID: %s (fd: %d)", worker_id, cliente);
+                    t_worker_info* info = malloc(sizeof(t_worker_info));
+                    info->fd = *cliente_fd_ptr;
+                    info->worker_id = strdup(worker_id);
+                    free(cliente_fd_ptr); 
+
+                    pthread_mutex_lock(&g_mutex_worker_count);
+                    g_worker_count++;
+                    log_info(storage_logger, "##Se conecta el Worker %s - Cantidad de Workers: %d", info->worker_id, g_worker_count);
+                    pthread_mutex_unlock(&g_mutex_worker_count);
                     
-                    enviar_operacion(cliente, HANDSHAKE_OK);
-                    log_warning(storage_logger, "valor de fs_size: %i", fs_size);
-                    enviar_entero(cliente, storage_logger, fs_size);
-                    log_warning(storage_logger, "valor de block_size: %i", block_size);
-                    enviar_entero(cliente, storage_logger, block_size);
+                    enviar_operacion(info->fd, HANDSHAKE_OK);
+                    enviar_entero(info->fd, storage_logger, fs_size);
+                    enviar_entero(info->fd, storage_logger, block_size);
                     
-                    // crear hilo para atender al worker
+                    // Crear hilo para atender al worker de forma concurrente
                     pthread_t hilo_worker;
-                    pthread_create(&hilo_worker, NULL, (void*)atender_worker_storage, (void*)&cliente);
-                    pthread_join(hilo_worker, NULL); // Detach para que los recursos se liberen automáticamente
-                    /* no seria pthread_detach(hilo_worker); */
+                    pthread_create(&hilo_worker, NULL, (void*)atender_worker_storage, (void*)info);
+                    pthread_detach(hilo_worker); 
                     
                     free(worker_id);
                 }
                 else
                 {
                     log_error(storage_logger, "Error recibiendo ID de Worker");
-                    enviar_operacion(cliente, HANDSHAKE_ERROR);
+                    enviar_operacion(*cliente_fd_ptr, HANDSHAKE_ERROR);
+                    close(*cliente_fd_ptr);
+                    free(cliente_fd_ptr);
                 }
             }
             else
             {
-                log_error(storage_logger, "Handshake inválido de cliente (fd: %d)", cliente);
-                enviar_operacion(cliente, HANDSHAKE_ERROR);
+                log_error(storage_logger, "Handshake inválido de cliente (fd: %d)", *cliente_fd_ptr);
+                enviar_operacion(*cliente_fd_ptr, HANDSHAKE_ERROR);
+                close(*cliente_fd_ptr);
+                free(cliente_fd_ptr);
             }
-            close(cliente); 
+        } else {
+            free(cliente_fd_ptr); 
         }
     }
 }
@@ -123,4 +131,5 @@ void terminar_programa()
     config_destroy(storage_config);
     log_destroy(storage_logger);
     close(socket_servidor);
+    destruir_filesystem();
 }

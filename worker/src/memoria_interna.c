@@ -139,16 +139,12 @@ int buscar_marco_libre(){
     return -1; 
 }
 
-void ocupar_marco(int nro_marco, t_tabla_de_paginas* tabla, int nro_pagina) {
+void ocupar_marco(int nro_marco, t_tabla_de_paginas* tabla, int nro_pagina, const char* file, const char* tag) {
     tabla_de_marcos[nro_marco].esta_libre = false;
     tabla_de_marcos[nro_marco].tabla_dueña = (struct t_tabla_de_paginas*)tabla;
     tabla_de_marcos[nro_marco].nro_pagina_dueña = nro_pagina;
 
-    // Reservar buffers para sscanf
-    char file[256];
-    char tag[256];
-    sscanf(tabla->file_tag_id, "%255[^:]:%255s", file, tag); 
-    log_info(worker_logger, "Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s", contexto->query_id, nro_marco, nro_pagina, file, tag);
+    log_info(worker_logger, "Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s", contexto->query_id, nro_marco, nro_pagina, (char*)file, (char*)tag);
 }
 
 t_marco* obtener_marco_de_pagina(char* file_tag_id, int nro_pagina) {
@@ -181,19 +177,18 @@ t_tabla_de_paginas* obtener_tabla_paginas(char* file, char* tag) {
     return tabla;
 }
 
-bool crear_file_tag_en_memoria(char* file, char* tag, int tamanio) {
-
+bool crear_o_actualizar_tabla_paginas(char* file, char* tag, int tamanio) {
+    char* file_tag_id = string_from_format("%s:%s", file, tag);
+    // Si la tabla ya existe (por ej. en un TRUNCATE), la liberamos para crear la nueva.
+    if (dictionary_has_key(tabla_paginas_global, file_tag_id)) {
+        liberar_tabla_paginas_file_tag(file_tag_id);
+    }
+    free(file_tag_id);
+    
     int cant_paginas = (tamanio + tam_pagina - 1) / tam_pagina;
     t_tabla_de_paginas* tabla = crear_tabla_paginas(file, tag, cant_paginas);
     
-    if (!tabla) {
-        log_error(worker_logger, "[WORKER-MEM] Error al crear file:tag %s:%s en memoria", file, tag);
-        return false;
-    }
-    
-    log_info(worker_logger, "[WORKER-MEM] Creado file:tag %s:%s en memoria con %d páginas", 
-             file, tag, cant_paginas);
-    return true;
+    return tabla != NULL;
 }
 
 //==============================================================================
@@ -215,6 +210,7 @@ bool escribir_victima_a_storage(int nro_marco) {
         enviar_string(fd_conexion_storage, worker_logger, (char*)tabla_victima->file_tag_id);
         enviar_entero(fd_conexion_storage, worker_logger, pagina_victima_idx);
         enviar_buffer(fd_conexion_storage, worker_logger, datos_victima, tam_pagina);
+        enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
 
         if (recibir_operacion(fd_conexion_storage) != STORAGE_OK) {
             log_error(worker_logger, "Error crítico: Storage falló al escribir la página víctima. Abortando.");
@@ -269,6 +265,7 @@ bool traer_pagina_de_storage(int nro_marco, const char* file_tag, int nro_pagina
     enviar_operacion(fd_conexion_storage, READ_BLOCK_STORAGE);
     enviar_string(fd_conexion_storage, worker_logger, (char*)file_tag);
     enviar_entero(fd_conexion_storage, worker_logger, nro_pagina);
+    enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
 
     void* datos_pagina = recibir_buffer(fd_conexion_storage, worker_logger, tam_pagina);
     if (datos_pagina == NULL) {
@@ -286,10 +283,14 @@ bool traer_pagina_de_storage(int nro_marco, const char* file_tag, int nro_pagina
 int manejar_page_fault(const char* file_tag, int nro_pagina, t_tabla_de_paginas* tabla) {
     int nro_marco = obtener_marco_disponible(file_tag, nro_pagina);
     if (nro_marco == -1) return -1;
-
+    
     if (!traer_pagina_de_storage(nro_marco, file_tag, nro_pagina)) return -1;
 
-    ocupar_marco(nro_marco, tabla, nro_pagina);
+    char file[256];
+    char tag[256];
+    sscanf(file_tag, "%255[^:]:%255s", file, tag);
+
+    ocupar_marco(nro_marco, tabla, nro_pagina, file, tag);
     tabla->paginas[nro_pagina].bit_presencia = true;
     tabla->paginas[nro_pagina].nro_marco = nro_marco;
     tabla->paginas[nro_pagina].bit_modificado = false;
@@ -297,9 +298,6 @@ int manejar_page_fault(const char* file_tag, int nro_pagina, t_tabla_de_paginas*
     tabla->paginas[nro_pagina].timestamp_ultimo_uso = time(NULL);
 
     // Log obligatorio
-    char file[256];
-    char tag[256];
-    sscanf(file_tag, "%255[^:]:%255s", file, tag);
     log_info(worker_logger, "Query %d: - Memoria Add - File: %s - Tag: %s - Pagina: %d - Marco: %d", contexto->query_id, file, tag, nro_pagina, nro_marco);
 
     return nro_marco;

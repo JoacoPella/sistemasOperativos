@@ -1,6 +1,12 @@
 #ifndef UTILS_H_
 #define UTILS_H_
 
+#include <fcntl.h>
+#include <dirent.h>
+#include <commons/string.h>
+#include <commons/crypto.h>
+#include <commons/bitarray.h>
+#include <sys/mman.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -15,16 +21,17 @@
 #include <readline/readline.h>
 #include <commons/log.h>
 #include <commons/config.h>
-#include <commons/string.h>
 #include <commons/collections/queue.h> 
 #include <commons/collections/list.h>
 #include <math.h>
-#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/mman.h>
-#include <fcntl.h>
 #include <time.h>
-
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <dirent.h>
+#include <commons/collections/dictionary.h>
 
 //=================
 //==== OP CODE ====
@@ -73,6 +80,7 @@ typedef enum
     STORAGE_ERROR_ESCRITURA_NO_PERMITIDA,
     STORAGE_ERROR_LECTURA_FUERA_LIMITE,
     STORAGE_ERROR_ESCRITURA_FUERA_LIMITE,
+    STORAGE_ERROR_FILE_PREEXISTENTE,
 
     //op_code WORKER  --> MASTER 
     QUERY_READ_OK,  

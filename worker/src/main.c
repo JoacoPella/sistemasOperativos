@@ -3,17 +3,14 @@
 
 int main(int argc, char **argv)
 {
-    // if (argc < 3)
-    // {
-    //     fprintf(stderr, "No se ingresaron todos los parametros del main\n");
-    //     return EXIT_FAILURE;
-    // }
+    if (argc < 3)
+    {
+        fprintf(stderr, "Uso: ./worker [archivo_config] [ID_Worker]\n");
+        return EXIT_FAILURE;
+    }
 
-    // // archivo_config = strdup(argv[1]); 
-    // // worker_id = strdup(argv[2]);
-
-    archivo_config = "worker.config"; 
-    worker_id = "1";
+    archivo_config = strdup(argv[1]); 
+    worker_id = strdup(argv[2]);
 
     inicializar_worker(archivo_config); 
 
