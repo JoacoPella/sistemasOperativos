@@ -64,21 +64,36 @@ t_list *cargar_instrucciones(const char *full_path)
     if (file == NULL)
     {
         log_error(worker_logger, "Error abriendo archivo de Query: %s", full_path);
-        list_destroy(lista); // Liberar la lista creada
-        return NULL;         // Devolver NULL en caso de error
+        list_destroy(lista);
+        return NULL;
     }
+    
     char *linea = NULL;
     size_t len = 0;
+    int linea_num = 0;
+    
     while (getline(&linea, &len, file) != -1)
     {
-        string_trim(&linea);
-        if (strlen(linea) > 0)
+        linea_num++;
+        
+        // Limpiar línea
+        char* linea_limpia = string_duplicate(linea);
+        string_trim(&linea_limpia);
+        
+        if (strlen(linea_limpia) > 0)
         {
-            list_add(lista, strdup(linea));
+            // Log simple y seguro
+            log_trace(worker_logger, "Instrucción %d cargada", linea_num);
+            list_add(lista, linea_limpia);
+        } else {
+            free(linea_limpia);
         }
     }
+    
     free(linea);
     fclose(file);
+    
+    log_info(worker_logger, "Cargadas %d instrucciones desde %s", list_size(lista), full_path);
     return lista;
 }
 
