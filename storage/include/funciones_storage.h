@@ -2,6 +2,7 @@
 #define FUNCIONES_STORAGE_H_
 
 #include "gestor_storage.h"
+#include <errno.h>
 
 
 /**
