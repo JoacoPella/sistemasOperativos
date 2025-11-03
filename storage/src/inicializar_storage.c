@@ -91,7 +91,8 @@ void atender_conexiones_storage()
 
                     pthread_mutex_lock(&g_mutex_worker_count);
                     g_worker_count++;
-                    log_info(storage_logger, "##Se conecta el Worker %s - Cantidad de Workers: %d", info->worker_id, g_worker_count);
+                    // LOG MINIMO OBLIGATORIO
+                    log_info(storage_logger, "## Se conecta el Worker %s - Cantidad de Workers: %d", info->worker_id, g_worker_count);
                     pthread_mutex_unlock(&g_mutex_worker_count);
                     
                     enviar_operacion(info->fd, HANDSHAKE_OK);

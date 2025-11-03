@@ -13,6 +13,8 @@ int fs_size;
 int block_size;
 void *g_bitmap_data;
 
+static void cargar_filesystem();
+
 static void crear_archivo_metadata(const char *path_tag, const char *tamanio, const char *estado, const char *blocks)
 {
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
@@ -45,8 +47,14 @@ static void crear_archivo_metadata(const char *path_tag, const char *tamanio, co
     config_destroy(config_metadata);
     free(path_metadata);
     
-    log_debug(storage_logger, "Metadata creada: %s (Tamaño=%s, Estado=%s, Blocks=%s)", 
-              path_tag, tamanio, estado, blocks);
+
+    char* path_files_dir = string_from_format("%s/files/", punto_montaje);
+    char* relative_path = strstr(path_tag, path_files_dir);
+    if (relative_path != NULL) {
+        relative_path += strlen(path_files_dir);
+    }
+    log_debug(storage_logger, "Metadata creada para: %s (Tamaño=%s, Estado=%s, Blocks=%s)", relative_path ? relative_path : path_tag, tamanio, estado, blocks);
+    free(path_files_dir);
 }
 
 static char *reconstruir_string_de_bloques(char **array_bloques)
@@ -70,6 +78,49 @@ static char *reconstruir_string_de_bloques(char **array_bloques)
     return bloques_str;
 }
 
+static void eliminar_hash_de_archivo(const char* hash_a_eliminar) {
+    char* path_hash_index_file = string_from_format("%s/blocks_hash_index.config", punto_montaje);
+    char* path_hash_index_temp = string_from_format("%s/blocks_hash_index.tmp", punto_montaje);
+
+    FILE* f_in = fopen(path_hash_index_file, "r");
+    FILE* f_out = fopen(path_hash_index_temp, "w");
+
+    if (!f_in || !f_out) {
+        log_error(storage_logger, "Error abriendo archivos de hash para actualización.");
+        if (f_in) fclose(f_in);
+        if (f_out) fclose(f_out);
+        free(path_hash_index_file);
+        free(path_hash_index_temp);
+        return;
+    }
+
+    char* line = NULL;
+    size_t len = 0;
+    ssize_t read;
+    char* line_start_ptr = NULL;
+
+    while ((read = getline(&line, &len, f_in)) != -1) {
+        line_start_ptr = line;
+        // Comprobar si la línea comienza con el hash a eliminar
+        if (strncmp(line_start_ptr, hash_a_eliminar, strlen(hash_a_eliminar)) == 0 && line_start_ptr[strlen(hash_a_eliminar)] == '=') {
+            // No escribir esta línea en el archivo temporal
+            continue;
+        }
+        fputs(line_start_ptr, f_out);
+    }
+
+    free(line);
+    fclose(f_in);
+    fclose(f_out);
+
+    // Reemplazar el archivo original con el temporal
+    remove(path_hash_index_file);
+    rename(path_hash_index_temp, path_hash_index_file);
+
+    free(path_hash_index_file);
+    free(path_hash_index_temp);
+}
+
 static void formatear_filesystem(const char *punto_montaje, int fs_size, int block_size)
 {
     log_debug(storage_logger, "[STORAGE] Iniciando formateo del File System");
@@ -84,6 +135,14 @@ static void formatear_filesystem(const char *punto_montaje, int fs_size, int blo
     char *path_directorio_bloques = string_from_format("%s/physical_blocks", punto_montaje);
     mkdir(path_directorio_files, 0777);
     mkdir(path_directorio_bloques, 0777);
+
+    // 1.5. Recrear superblock.config
+    char* path_superbloque = string_from_format("%s/superblock.config", punto_montaje);
+    FILE* f_super = fopen(path_superbloque, "w");
+    fprintf(f_super, "FS_SIZE=%d\n", fs_size);
+    fprintf(f_super, "BLOCK_SIZE=%d\n", block_size);
+    fclose(f_super);
+    free(path_superbloque);
 
     int cantidad_bloques = fs_size / block_size;
 
@@ -111,7 +170,7 @@ static void formatear_filesystem(const char *punto_montaje, int fs_size, int blo
     }
 
     close(fd_bitmap);
-    log_info(storage_logger, "Bitmap creado en %s (Tamaño: %d bytes)", path_bitmap, tamanio_bitmap);
+    log_info(storage_logger, "Bitmap creado en %s (Tamaño: %d bytes)", basename(path_bitmap), tamanio_bitmap);
     free(path_bitmap);
 
     // 3. Crear blocks_hash_index.config
@@ -126,7 +185,7 @@ static void formatear_filesystem(const char *punto_montaje, int fs_size, int blo
         return;
     }
     fclose(filepath_file_indice_hashes);
-    log_info(storage_logger, "Índice de hashes creado en %s", path_indice_hashes);
+    log_info(storage_logger, "Índice de hashes creado en %s", basename(path_indice_hashes));
     free(path_indice_hashes);
 
     // 4. Crear archivos de bloques físicos
@@ -154,7 +213,7 @@ static void formatear_filesystem(const char *punto_montaje, int fs_size, int blo
         free(path_bloque);
     }
     free(buffer_ceros);
-    log_info(storage_logger, "%d bloques físicos creados en %s", cantidad_bloques, path_directorio_bloques);
+    log_info(storage_logger, "%d bloques físicos creados en %s/", cantidad_bloques, basename(path_directorio_bloques));
 
     // 5. Crear initial_file
     // 5.1. Crear estructura de directorios
@@ -215,7 +274,7 @@ static void formatear_filesystem(const char *punto_montaje, int fs_size, int blo
         free(path_bloque_logico_0);
         free(path_bloque_cero);
     }
-    log_debug(storage_logger, "Hard link creado: %s -> %s", path_bloque_logico_0, path_bloque_cero);
+    log_debug(storage_logger, "Hard link creado: .../%s -> .../%s", basename(path_bloque_logico_0), basename(path_bloque_cero));
     free(path_bloque_logico_0);
     free(path_bloque_cero);
 
@@ -232,6 +291,16 @@ static void formatear_filesystem(const char *punto_montaje, int fs_size, int blo
     free(path_directorio_files);
     free(path_directorio_bloques);
 
+    // Cargar el bitmap recién creado y marcar el bloque 0 como ocupado.
+    cargar_filesystem();
+    pthread_mutex_lock(&g_mutex_bitmap);
+    if (!bitarray_test_bit(g_bitmap, 0)) {
+        bitarray_set_bit(g_bitmap, 0);
+        msync(g_bitmap_data, g_bitmap->size, MS_SYNC); // Persistir el cambio
+        log_info(storage_logger, "Bloque 0 marcado como ocupado en bitmap para initial_file.");
+    }
+    pthread_mutex_unlock(&g_mutex_bitmap);
+
     log_info(storage_logger, "[STORAGE] Formateo del File System completado");
 }
 
@@ -246,6 +315,9 @@ static void cargar_filesystem()
 
     g_bitmap_data = mmap(NULL, info_bitmap.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, g_bitmap_fd, 0);
 
+    if (info_bitmap.st_size == 0) {
+        log_warning(storage_logger, "El archivo bitmap.bin está vacío. Esto puede causar errores.");
+    }
     if (g_bitmap_data == MAP_FAILED)
     {
         log_error(storage_logger, "Error crítico: no se pudo mapear bitmap.bin a memoria");
@@ -315,31 +387,34 @@ void inicializar_filesystem(const char *punto_montaje_config, const char *fresh_
     pthread_mutex_lock(&g_mutex_fs);
 
     // Leer superbloque para obtener los tamaños del FS. Usamos el parámetro, no la global.
-    char *path_superbloque = string_from_format("%s/superblock.config", punto_montaje_config);
-    t_config *config_superbloque = config_create(path_superbloque);
-    if (config_superbloque == NULL)
-    {
-        log_error(storage_logger, "Error crítico: no se pudo leer superblock.config en %s", path_superbloque);
-        exit(EXIT_FAILURE);
-    }
-    fs_size = config_get_int_value(config_superbloque, "FS_SIZE");
-    block_size = config_get_int_value(config_superbloque, "BLOCK_SIZE");
-    log_info(storage_logger, "Superbloque leído - FS_SIZE: %d, BLOCK_SIZE: %d", fs_size, block_size);
-    config_destroy(config_superbloque);
-    free(path_superbloque);
 
     bool es_fresh_start = string_equals_ignore_case((char *)fresh_start, "TRUE");
 
     if (es_fresh_start)
     {
-        // Bloquear el mutex del bitmap específicamente para las operaciones de formateo que lo involucran
-        pthread_mutex_lock(&g_mutex_bitmap);
+        char *path_superbloque = string_from_format("%s/superblock.config", punto_montaje_config);
+        t_config *config_superbloque = config_create(path_superbloque);
+        if (config_superbloque == NULL) {
+            log_error(storage_logger, "Error crítico: no se pudo leer superblock.config en %s para formatear.", path_superbloque);
+            exit(EXIT_FAILURE);
+        }
+        fs_size = config_get_int_value(config_superbloque, "FS_SIZE");
+        block_size = config_get_int_value(config_superbloque, "BLOCK_SIZE");
+        log_info(storage_logger, "Superbloque leído para formateo - FS_SIZE: %d, BLOCK_SIZE: %d", fs_size, block_size);
+        config_destroy(config_superbloque);
+        free(path_superbloque);
+
         formatear_filesystem(punto_montaje_config, fs_size, block_size);
-        pthread_mutex_unlock(&g_mutex_bitmap);
-        cargar_filesystem(); // Cargar las estructuras recién creadas en memoria
     }
     else
     {
+        char *path_superbloque = string_from_format("%s/superblock.config", punto_montaje_config);
+        t_config *config_superbloque = config_create(path_superbloque);
+        fs_size = config_get_int_value(config_superbloque, "FS_SIZE");
+        block_size = config_get_int_value(config_superbloque, "BLOCK_SIZE");
+        log_info(storage_logger, "Superbloque leído - FS_SIZE: %d, BLOCK_SIZE: %d", fs_size, block_size);
+        config_destroy(config_superbloque);
+        free(path_superbloque);
         cargar_filesystem(); // Cargar las estructuras existentes
     }
 
@@ -380,7 +455,7 @@ void parse_file_tag(const char *file_tag_str, char **file, char **tag)
     free(copia);
 }
 
-op_code create_file(const char *file_name, const char *tag_name)
+op_code create_file(const char *file_name, const char *tag_name, int query_id)
 {
     // Proteger las modificaciones de la estructura del sistema de archivos
     pthread_mutex_lock(&g_mutex_fs);
@@ -434,7 +509,7 @@ static int contar_referencias_a_bloque_fisico(int nro_bloque_fisico)
     return info_bloque_fisico.st_nlink - 1;
 }
 
-op_code truncate_file(const char *file_name, const char *tag_name, int nuevo_tamanio)
+op_code truncate_file(const char *file_name, const char *tag_name, int nuevo_tamanio, int query_id)
 {
     // Bloquear mutex del FS para acceder a metadata y a la estructura de directorios
     pthread_mutex_lock(&g_mutex_fs);
@@ -476,6 +551,8 @@ op_code truncate_file(const char *file_name, const char *tag_name, int nuevo_tam
                 free(path_bloque_logico);
                 break;
             }
+            // LOG MINIMO OBLIGATORIO
+            log_info(storage_logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico 0", query_id, file_name, tag_name, i);
             string_array_push(&array_bloques, strdup("0"));
             free(path_bloque_logico);
         }
@@ -496,12 +573,15 @@ op_code truncate_file(const char *file_name, const char *tag_name, int nuevo_tam
 
             unlink(path_bloque_logico);
             free(path_bloque_logico);
+            // LOG MINIMO OBLIGATORIO
+            log_info(storage_logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d", query_id, file_name, tag_name, i, nro_bloque_fisico);
 
             if (contar_referencias_a_bloque_fisico(nro_bloque_fisico) == 0)
             {
                 bitarray_clean_bit(g_bitmap, nro_bloque_fisico);
-                // TODO: Persistir cambios en el bitmap (msync) si es necesario
-                log_debug(storage_logger, "Bloque físico %d liberado.", nro_bloque_fisico);
+                msync(g_bitmap_data, g_bitmap->size, MS_SYNC);
+                // LOG MINIMO OBLIGATORIO
+                log_info(storage_logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, nro_bloque_fisico);
             }
             free(string_array_pop(array_bloques));
         }
@@ -529,7 +609,7 @@ op_code truncate_file(const char *file_name, const char *tag_name, int nuevo_tam
     return resultado;
 }
 
-static int buscar_bloque_libre()
+static int buscar_bloque_libre(int query_id)
 {
     // Bloquear bitmap durante la búsqueda y asignación
     pthread_mutex_lock(&g_mutex_bitmap);
@@ -541,7 +621,9 @@ static int buscar_bloque_libre()
         if (!bitarray_test_bit(g_bitmap, i))
         {
             bitarray_set_bit(g_bitmap, i);
-            // TODO: Persistir cambios en el bitmap (msync) si es necesario
+            msync(g_bitmap_data, g_bitmap->size, MS_SYNC);
+            // LOG MINIMO OBLIGATORIO
+            log_info(storage_logger, "##%d - Bloque Físico Reservado - Número de Bloque: %d", query_id, i);
             bloque_encontrado = i;
             break;
         }
@@ -550,7 +632,7 @@ static int buscar_bloque_libre()
     return bloque_encontrado;
 }
 
-static int validar_acceso_a_bloque(const char *file_name, const char *tag_name, int nro_bloque_logico, bool es_escritura, op_code *resultado)
+static int validar_acceso_a_bloque(const char *file_name, const char *tag_name, int nro_bloque_logico, bool es_escritura, op_code *resultado, int query_id)
 {
     char *path_tag = string_from_format("%s/files/%s/%s", punto_montaje, file_name, tag_name);
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
@@ -590,13 +672,40 @@ static int validar_acceso_a_bloque(const char *file_name, const char *tag_name, 
     return nro_bloque_fisico;
 }
 
-op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_logico, void *buffer)
+static void invalidar_entrada_hash(int nro_bloque_fisico) {
+    char* clave_a_eliminar = NULL;
+
+    // Función para iterar sobre el diccionario y encontrar la clave por valor
+    void encontrar_clave(char* key, void* value) {
+        if (*(int*)value == nro_bloque_fisico) {
+            clave_a_eliminar = strdup(key);
+        }
+    }
+
+    pthread_mutex_lock(&g_mutex_hash_index);
+
+    dictionary_iterator(g_hash_index, encontrar_clave);
+
+    if (clave_a_eliminar != NULL) {
+        // Eliminar de la estructura en memoria
+        void* old_value = dictionary_remove(g_hash_index, clave_a_eliminar);
+        free(old_value);
+        // Eliminar del archivo
+        eliminar_hash_de_archivo(clave_a_eliminar);
+        log_debug(storage_logger, "Hash '%s' para bloque %d invalidado por escritura.", clave_a_eliminar, nro_bloque_fisico);
+        free(clave_a_eliminar);
+    }
+
+    pthread_mutex_unlock(&g_mutex_hash_index);
+}
+
+op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_logico, void *buffer, int query_id)
 {
     op_code resultado;
     // Bloquear mutex del FS para toda la operación (lectura/escritura de metadata, cambios de links)
     pthread_mutex_lock(&g_mutex_fs);
 
-    int nro_bloque_fisico_actual = validar_acceso_a_bloque(file_name, tag_name, nro_bloque_logico, true, &resultado);
+    int nro_bloque_fisico_actual = validar_acceso_a_bloque(file_name, tag_name, nro_bloque_logico, true, &resultado, query_id);
 
     if (resultado == STORAGE_OK)
     {
@@ -604,25 +713,77 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
         char *path_metadata = string_from_format("%s/metadata.config", path_tag);
         char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, nro_bloque_logico);
 
+        // Antes de escribir, invalidamos cualquier hash existente para este bloque físico
+        invalidar_entrada_hash(nro_bloque_fisico_actual);
+
         // Chequeo de Copy-on-Write (CoW)
         if (contar_referencias_a_bloque_fisico(nro_bloque_fisico_actual) > 0)
         {
-            int nro_bloque_fisico_nuevo = buscar_bloque_libre(); // Ya bloquea/desbloquea internamente
+            int nro_bloque_fisico_nuevo = buscar_bloque_libre(query_id); // Ya bloquea/desbloquea internamente
             if (nro_bloque_fisico_nuevo == -1)
             {
                 resultado = STORAGE_ERROR_ESPACIO_INSUFICIENTE;
             }
             else
             {
-                // ... (lógica de CoW, escribir en el nuevo bloque, actualizar link y metadata) ...
-                // Esta sección está bien protegida por g_mutex_fs
+                // 1. Escribir el buffer en el nuevo bloque físico
+                char *path_bloque_fisico_nuevo = string_from_format("%s/physical_blocks/block%04d.dat", punto_montaje, nro_bloque_fisico_nuevo);
+                FILE *f_nuevo = fopen(path_bloque_fisico_nuevo, "wb");
+                if (!f_nuevo || fwrite(buffer, 1, block_size, f_nuevo) != block_size) {
+                    log_error(storage_logger, "Error de CoW: No se pudo escribir en el nuevo bloque físico %d", nro_bloque_fisico_nuevo);
+                    if (f_nuevo) fclose(f_nuevo);
+                    resultado = STORAGE_ERROR;
+                    // Liberar el bloque que no pudimos usar
+                    pthread_mutex_lock(&g_mutex_bitmap);
+                    bitarray_clean_bit(g_bitmap, nro_bloque_fisico_nuevo);
+                    msync(g_bitmap_data, g_bitmap->size, MS_SYNC);
+                    pthread_mutex_unlock(&g_mutex_bitmap);
+                } else {
+                    fclose(f_nuevo);
+
+                    // 2. Actualizar el hard link del bloque lógico para que apunte al nuevo bloque físico
+                    unlink(path_bloque_logico);
+                    if (link(path_bloque_fisico_nuevo, path_bloque_logico) == -1) {
+                        // LOG MINIMO OBLIGATORIO (implícito, se loguea el borrado)
+                        log_info(storage_logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d", query_id, file_name, tag_name, nro_bloque_logico, nro_bloque_fisico_actual);
+                        log_error(storage_logger, "Error de CoW: No se pudo relinkear el bloque lógico %d al nuevo bloque físico %d", nro_bloque_logico, nro_bloque_fisico_nuevo);
+                        resultado = STORAGE_ERROR;
+                    } else {
+                        // LOG MINIMO OBLIGATORIO
+                        log_info(storage_logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d", query_id, file_name, tag_name, nro_bloque_logico, nro_bloque_fisico_nuevo);
+                        // 3. Actualizar la metadata del archivo
+                        t_config* config_metadata = config_create(path_metadata);
+                        char** array_bloques = config_get_array_value(config_metadata, "BLOCKS");
+                        
+                        free(array_bloques[nro_bloque_logico]);
+                        array_bloques[nro_bloque_logico] = string_itoa(nro_bloque_fisico_nuevo);
+
+                        char* bloques_str = reconstruir_string_de_bloques(array_bloques);
+                        config_set_value(config_metadata, "BLOCKS", bloques_str);
+                        config_save(config_metadata);
+
+                        config_destroy(config_metadata);
+                        string_array_destroy(array_bloques);
+                        free(bloques_str);
+                    }
+                }
+                free(path_bloque_fisico_nuevo);
             }
         }
         else
         { // Escritura in-place
-          // ... (lógica de escritura directa en el bloque actual) ...
+            char *path_bloque_fisico_actual = string_from_format("%s/physical_blocks/block%04d.dat", punto_montaje, nro_bloque_fisico_actual);
+            FILE *f_actual = fopen(path_bloque_fisico_actual, "wb");
+            if (!f_actual || fwrite(buffer, 1, block_size, f_actual) != block_size) {
+                log_error(storage_logger, "Error de escritura in-place en bloque físico %d", nro_bloque_fisico_actual);
+                if (f_actual) fclose(f_actual);
+                resultado = STORAGE_ERROR;
+            } else {
+                fclose(f_actual);
+                log_debug(storage_logger, "Escritura in-place en bloque físico %d para '%s:%s'.", nro_bloque_fisico_actual, file_name, tag_name);
+            }
+            free(path_bloque_fisico_actual);
         }
-        // TODO: Actualizar el índice de hashes después de una escritura exitosa
         free(path_tag);
         free(path_metadata);
         free(path_bloque_logico);
@@ -631,13 +792,13 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
     return resultado;
 }
 
-op_code read_block(const char *file_name, const char *tag_name, int nro_bloque_logico, void **buffer_lectura)
+op_code read_block(const char *file_name, const char *tag_name, int nro_bloque_logico, void **buffer_lectura, int query_id)
 {
     op_code resultado;
     // Bloquear mutex del FS para asegurar que la metadata no cambie durante la lectura
     pthread_mutex_lock(&g_mutex_fs);
 
-    int nro_bloque_fisico = validar_acceso_a_bloque(file_name, tag_name, nro_bloque_logico, false, &resultado);
+    int nro_bloque_fisico = validar_acceso_a_bloque(file_name, tag_name, nro_bloque_logico, false, &resultado, query_id);
 
     if (resultado == STORAGE_OK)
     {
@@ -660,11 +821,12 @@ op_code read_block(const char *file_name, const char *tag_name, int nro_bloque_l
     return resultado;
 }
 
-op_code delete_tag(const char *file_name, const char *tag_name)
+op_code delete_tag(const char *file_name, const char *tag_name, int query_id)
 {
     if (string_equals_ignore_case((char *)file_name, "initial_file") && string_equals_ignore_case((char *)tag_name, "BASE"))
     {
-        return STORAGE_ERROR;
+        log_error(storage_logger, "##%d - Intento de borrar archivo protegido initial_file:BASE", query_id);
+        return STORAGE_ERROR_DELETE_NO_PERMITIDO;
     }
 
     // Bloquear FS para acceso a metadata y borrado de directorios
@@ -685,11 +847,6 @@ op_code delete_tag(const char *file_name, const char *tag_name)
     {
         char **array_bloques = config_get_array_value(config_metadata, "BLOCKS");
 
-        // Borrar el directorio del tag (los unlinks ocurren automáticamente)
-        char *comando_borrado = string_from_format("rm -rf %s", path_tag);
-        system(comando_borrado);
-        free(comando_borrado);
-
         // Liberar bloques físicos que quedaron sin referencias
         for (int i = 0; array_bloques[i] != NULL; i++)
         {
@@ -697,9 +854,15 @@ op_code delete_tag(const char *file_name, const char *tag_name)
             if (contar_referencias_a_bloque_fisico(nro_bloque_fisico) == 0)
             {
                 bitarray_clean_bit(g_bitmap, nro_bloque_fisico);
+                // LOG MINIMO OBLIGATORIO
+                log_info(storage_logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, nro_bloque_fisico);
                 log_debug(storage_logger, "Bloque físico %d liberado al eliminar tag.", nro_bloque_fisico);
             }
         }
+
+        char *comando_borrado = string_from_format("rm -rf %s", path_tag);
+        system(comando_borrado);
+        free(comando_borrado);
         string_array_destroy(array_bloques);
         config_destroy(config_metadata);
     }
@@ -711,7 +874,7 @@ op_code delete_tag(const char *file_name, const char *tag_name)
     return resultado;
 }
 
-op_code tag_file(const char *origen_file, const char *origen_tag, const char *destino_file, const char *destino_tag)
+op_code tag_file(const char *origen_file, const char *origen_tag, const char *destino_file, const char *destino_tag, int query_id)
 {
     // Bloquear mutex del FS para proteger la estructura de directorios y metadata
     pthread_mutex_lock(&g_mutex_fs);
@@ -798,6 +961,8 @@ op_code tag_file(const char *origen_file, const char *origen_tag, const char *de
             free(path_bloque_logico_destino);
             break; // Salir del bucle
         }
+        // LOG MINIMO OBLIGATORIO
+        log_info(storage_logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d", query_id, destino_file, destino_tag, i, nro_bloque_fisico);
         free(path_bloque_fisico);
         free(path_bloque_logico_destino);
     }
@@ -825,7 +990,7 @@ op_code tag_file(const char *origen_file, const char *origen_tag, const char *de
     return resultado;
 }
 
-op_code commit_tag(const char *file_name, const char *tag_name)
+op_code commit_tag(const char *file_name, const char *tag_name, int query_id)
 {
     // Bloquear mutex del FS para leer/escribir metadata y potencialmente modificar links
     pthread_mutex_lock(&g_mutex_fs);
@@ -849,6 +1014,7 @@ op_code commit_tag(const char *file_name, const char *tag_name)
     if (string_equals_ignore_case(estado, "COMMITED"))
     {
         // Ya está confirmado, no hacer nada.
+        return STORAGE_OK;
     }
 
     array_bloques = config_get_array_value(config_metadata, "BLOCKS");
@@ -900,18 +1066,18 @@ op_code commit_tag(const char *file_name, const char *tag_name)
                 unlink(path_bloque_logico);
                 link(path_bloque_existente, path_bloque_logico);
 
-                // Log Obligatorio de Deduplicación
-                log_info(storage_logger, "##<QueryID_mock> - %s:%s Bloque Lógico %d se reasigna de %d a %d",
-                         file_name, tag_name, i, nro_bloque_actual, nro_bloque_existente);
+                // LOG MINIMO OBLIGATORIO
+                log_info(storage_logger, "##%d - %s:%s Bloque Lógico %d se reasigna de %d a %d", query_id, file_name, tag_name, i, nro_bloque_actual, nro_bloque_existente);
 
                 // Liberar bloque físico original si ya no tiene referencias
                 if (contar_referencias_a_bloque_fisico(nro_bloque_actual) == 0)
                 {
                     pthread_mutex_lock(&g_mutex_bitmap);
-                    bitarray_clean_bit(g_bitmap, nro_bloque_actual);
-                    // TODO: Persistir bitmap
+                    bitarray_clean_bit(g_bitmap, nro_bloque_actual); 
+                    msync(g_bitmap_data, g_bitmap->size, MS_SYNC);
                     pthread_mutex_unlock(&g_mutex_bitmap);
-                    log_debug(storage_logger, "Bloque físico %d liberado por deduplicación.", nro_bloque_actual);
+                    // LOG MINIMO OBLIGATORIO
+                    log_info(storage_logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, nro_bloque_actual);
                 }
 
                 // Actualizar array en memoria para guardar al final

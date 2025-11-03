@@ -3,6 +3,8 @@
 // Esta es ahora la función principal que contiene el ciclo de ejecución
 void run_query_cycle()
 {
+    t_opcode opcode = INVALID; 
+
     while (contexto->pc < list_size(contexto->instrucciones) && !contexto->interrupcion)
     {
         char *linea = list_get(contexto->instrucciones, contexto->pc);
@@ -14,18 +16,21 @@ void run_query_cycle()
         free(linea_para_log);
 
         // Parsear y ejecutar
-        t_opcode opcode = parse_opcode(linea);
+        opcode = parse_opcode(linea);
         if (opcode == INVALID) {
             log_error(worker_logger, "Query %d: Instrucción inválida en PC %d: %s", contexto->query_id, contexto->pc, linea);
-            notificar_master_fin_query(contexto->query_id, true); // Notificar error
+            notificar_master_fin_query(contexto->query_id, "ERROR INSTRUCCION INVALIDA"); 
             break;
         }
 
         int param_count = 0;
         char **params = parse_params(linea, &param_count);
 
-        ejecutar_instruccion(opcode, params, param_count);
-        liberar_params(params, param_count);
+        bool exito = ejecutar_instruccion(opcode, params, param_count);
+        liberar_params(params, param_count); // Liberar params después de usar
+        if (!exito) {
+            break;
+        }
         
         // --- Instrucción Realizada ---
         linea_para_log = strdup(linea);
@@ -47,9 +52,10 @@ void run_query_cycle()
         log_info(worker_logger, "Query %d: Ejecución interrumpida por desalojo.", contexto->query_id);
         // Cuando hay desalojo, no se notifica el fin, se espera a ser reanudada.
     } else {
-        // Notificar al Master que la Query terminó (si no fue interrumpida)
-        // CORREGIDO: Se agrega el segundo parámetro 'false' para indicar que no hubo error.
-        notificar_master_fin_query(contexto->query_id, false);
+
+        if (contexto->pc >= list_size(contexto->instrucciones) || (opcode == END_OP)) {
+            notificar_master_fin_query(contexto->query_id, NULL); // NULL significa finalización correcta
+        }
     }
 }
 
@@ -162,31 +168,39 @@ void liberar_params(char **params, int param_count)
     free(params);
 }
 
-void ejecutar_instruccion(t_opcode opcode, char **params, int param_count)
+bool ejecutar_instruccion(t_opcode opcode, char **params, int param_count)
 {
     switch (opcode)
     {
-    case CREATE:   execute_create(params, param_count);   break;
-    case TRUNCATE: execute_truncate(params, param_count); break;
-    case WRITE:    execute_write(params, param_count);    break;
-    case READ:     execute_read(params, param_count);     break;
-    case TAG:      execute_tag(params, param_count);      break;
-    case COMMIT:   execute_commit(params, param_count);   break;
-    case FLUSH:    execute_flush(params, param_count);    break;
-    case DELETE:   execute_delete(params, param_count);   break;
-    case END_OP:   execute_end_op(params, param_count);   break;
+    case CREATE:   return execute_create(params, param_count);
+    case TRUNCATE: return execute_truncate(params, param_count);
+    case WRITE:    return execute_write(params, param_count);
+    case READ:     return execute_read(params, param_count);
+    case TAG:      return execute_tag(params, param_count);
+    case COMMIT:   return execute_commit(params, param_count);
+    case FLUSH:    return execute_flush(params, param_count);
+    case DELETE:   return execute_delete(params, param_count);
+    case END_OP:   return execute_end_op(params, param_count);
     default:
         log_error(worker_logger, "Query %d: Opcode inválido en ejecución", contexto->query_id);
-        break;
+        return false;
     }
 }
 
-void notificar_master_fin_query(int query_id, bool error)
+void notificar_master_fin_query(int query_id, const char* motivo_error_str)
 {
-    op_code codigo_a_enviar = error ? QUERY_ERROR : QUERY_FINALIZADA;
-    enviar_operacion(fd_conexion_master, codigo_a_enviar);
-    enviar_entero(fd_conexion_master, worker_logger, query_id);
-    log_info(worker_logger, "Query %d: Notificando al Master finalización%s.", query_id, error ? " con error" : "");
+    if (motivo_error_str == NULL) {
+        // Finalización correcta
+        enviar_operacion(fd_conexion_master, QUERY_FINALIZADA);
+        enviar_entero(fd_conexion_master, worker_logger, query_id);
+        log_info(worker_logger, "Query %d: Notificando al Master finalización correcta.", query_id);
+    } else {
+        // Finalización con error
+        enviar_operacion(fd_conexion_master, QUERY_ERROR);
+        enviar_entero(fd_conexion_master, worker_logger, query_id);
+        enviar_string(fd_conexion_master, worker_logger, (char*)motivo_error_str);
+        log_info(worker_logger, "Query %d: Notificando al Master finalización con error (Motivo: %s).", query_id, motivo_error_str);
+    }
 }
 
 

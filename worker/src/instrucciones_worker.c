@@ -8,6 +8,20 @@ static void parse_file_tag(const char* file_tag_str, char** file, char** tag) {
     *tag = strdup(strtok(NULL, ":"));
     free(copia);
 }
+
+static const char* op_code_to_string(op_code code) {
+    switch(code) {
+        case STORAGE_ERROR_FILE_PREEXISTENTE: return "ERROR FILE PREEXISTENTE";
+        case STORAGE_ERROR_TAG_INEXISTENTE: return "ERROR TAG INEXISTENTE";
+        case STORAGE_ERROR_ESCRITURA_NO_PERMITIDA: return " ERROR ESCRITURA NO PERMITIDA";
+        case STORAGE_ERROR_ESPACIO_INSUFICIENTE: return "ERROR ESPACIO BLOQUES INSUFICIENTES";
+        case STORAGE_ERROR_ESCRITURA_FUERA_LIMITE: return "ERROR ESCRITURA FUERA DEL LIMITE";
+        case STORAGE_ERROR_LECTURA_FUERA_LIMITE: return "ERROR LECTURA FUERA DEL LIMITE";
+        case STORAGE_ERROR_DELETE_NO_PERMITIDO: return "ERROR DELETE NO PERMITIDO";
+        case QUERY_ERROR: return "QUERY ERROR INTERNO";
+        default: return "ERROR DESCONOCIDO";
+    }
+}
  
 static bool manejar_respuesta_storage(const char* operacion_str, const char* file_tag_1, const char* file_tag_2) {
     op_code respuesta = recibir_operacion(fd_conexion_storage);
@@ -33,22 +47,26 @@ static bool manejar_respuesta_storage(const char* operacion_str, const char* fil
         case STORAGE_ERROR_ESCRITURA_FUERA_LIMITE:
             log_error(worker_logger, "## Query %d: Error en %s - Acceso fuera de los límites del archivo '%s'.", contexto->query_id, operacion_str, file_tag_1);
             break;
+        case STORAGE_ERROR_DELETE_NO_PERMITIDO:
+            log_error(worker_logger, "## Query %d: Error en %s - No se permite eliminar el archivo protegido '%s'.", contexto->query_id, operacion_str, file_tag_1);
+            break;
         default:
             log_error(worker_logger, "## Query %d: Error inesperado del Storage para %s en '%s'.", contexto->query_id, operacion_str, file_tag_1);
             break;
     }
-    notificar_master_fin_query(contexto->query_id, true);
+    const char* motivo_str = op_code_to_string(respuesta);
+    notificar_master_fin_query(contexto->query_id, motivo_str);
     return false;
 }
 // =================================================================
 // =================== INSTRUCCIONES SIMPLES =======================
 // =================================================================
 
-void execute_create(char **params, int param_count) {
+bool execute_create(char **params, int param_count) {
     if (param_count != 1) {
         log_error(worker_logger, "CREATE: Parámetros incorrectos.");
-        notificar_master_fin_query(contexto->query_id, true);
-        return;
+        notificar_master_fin_query(contexto->query_id, "ERROR EN PARAMETROS RECIBIDOS PARA CREATE");
+        return false;
     }
     char* file_tag = params[0];
 
@@ -63,17 +81,25 @@ void execute_create(char **params, int param_count) {
         crear_o_actualizar_tabla_paginas(file, tag, 0); // Archivo nuevo tiene 0 páginas
         free(file); free(tag);
     }
+    else return false;
     aplicar_retardo_memoria();
+    return true;
 }
 
-void execute_truncate(char **params, int param_count) {
+bool execute_truncate(char **params, int param_count) {
     if (param_count != 2) {
         log_error(worker_logger, "TRUNCATE: Parámetros incorrectos.");
-        notificar_master_fin_query(contexto->query_id, true);
-        return;
+        notificar_master_fin_query(contexto->query_id, "ERROR EN PARAMETROS RECIBIDOS PARA TRUNCATE");
+        return false;
     }
     char* file_tag = params[0];
     int nuevo_tamanio = atoi(params[1]);
+
+    if (nuevo_tamanio % tam_pagina != 0 && nuevo_tamanio != 0) {
+        log_error(worker_logger, "## Query %d: Error en TRUNCATE - El tamaño %d no es múltiplo del tamaño de página/bloque (%d).", contexto->query_id, nuevo_tamanio, tam_pagina);
+        notificar_master_fin_query(contexto->query_id, "ERROR TAMANIO NO ES MULTIPLO DE LA PAGINA");
+        return false;
+    }
 
     enviar_operacion(fd_conexion_storage, TRUNCATE_FILE);
     enviar_string(fd_conexion_storage, worker_logger, file_tag);
@@ -87,14 +113,16 @@ void execute_truncate(char **params, int param_count) {
         crear_o_actualizar_tabla_paginas(file, tag, nuevo_tamanio);
         free(file); free(tag);
     }
+    else return false;
     aplicar_retardo_memoria();
+    return true;
 }
 
-void execute_delete(char **params, int param_count) {
+bool execute_delete(char **params, int param_count) {
     if (param_count != 1) {
         log_error(worker_logger, "DELETE: Parámetros incorrectos.");
-        notificar_master_fin_query(contexto->query_id, true);
-        return;
+        notificar_master_fin_query(contexto->query_id, "ERROR EN PARAMETROS RECIBIDOS PARA DELETE");
+        return false;
     }
     char* file_tag = params[0];
 
@@ -106,7 +134,9 @@ void execute_delete(char **params, int param_count) {
         log_info(worker_logger, "## Query %d: Instrucción DELETE (%s) realizada.", contexto->query_id, file_tag);
         liberar_tabla_paginas_file_tag(file_tag);
     }
+    else return false;
     aplicar_retardo_memoria();
+    return true;
 }
 
 
@@ -187,11 +217,11 @@ static bool gestionar_acceso_paginado(const char* file_tag, int direccion_logica
     return true;
 }
 
-void execute_write(char **params, int param_count) {
+bool execute_write(char **params, int param_count) {
     if (param_count != 3) {
         log_error(worker_logger, "WRITE: Parámetros incorrectos. Se esperaban 3.");
-        notificar_master_fin_query(contexto->query_id, true);
-        return;
+        notificar_master_fin_query(contexto->query_id, "ERROR EN PARAMETROS RECIBIDOS PARA WRITE");
+        return false;
     }
     char* file_tag = params[0];
     int direccion_logica = atoi(params[1]);
@@ -199,15 +229,17 @@ void execute_write(char **params, int param_count) {
     int bytes_a_escribir = strlen(contenido);
 
     if (!gestionar_acceso_paginado(file_tag, direccion_logica, contenido, bytes_a_escribir, true)) {
-        notificar_master_fin_query(contexto->query_id, true);
+        notificar_master_fin_query(contexto->query_id, "ERROR ACCESO MEMORIA WRITE");
+        return false;
     }
+    return true;
 }
 
-void execute_read(char **params, int param_count) {
+bool execute_read(char **params, int param_count) {
     if (param_count != 3) {
         log_error(worker_logger, "READ: Parámetros incorrectos. Se esperaban 3.");
-        notificar_master_fin_query(contexto->query_id, true);
-        return;
+        notificar_master_fin_query(contexto->query_id, "ERROR EN PARAMETROS RECIBIDOS PARA READ");
+        return false;
     }
     char* file_tag = params[0];
     int direccion_logica = atoi(params[1]);
@@ -222,20 +254,23 @@ void execute_read(char **params, int param_count) {
         enviar_string(fd_conexion_master, worker_logger, file_tag);
         enviar_string(fd_conexion_master, worker_logger, buffer_lectura);
     } else {
-        notificar_master_fin_query(contexto->query_id, true);
+        notificar_master_fin_query(contexto->query_id, "ERROR ACCESO MEMORIA READ");
+        free(buffer_lectura);
+        return false;
     }
     free(buffer_lectura);
+    return true;
 }
 
 // =================================================================
 // =============== INSTRUCCIONES DE PERSISTENCIA ===================
 // =================================================================
 
-void execute_flush(char **params, int param_count) {
+bool execute_flush(char **params, int param_count) {
     if (param_count != 1) { 
         log_error(worker_logger, "FLUSH: Parámetros incorrectos.");
-        notificar_master_fin_query(contexto->query_id, true);
-        return; 
+        notificar_master_fin_query(contexto->query_id, "ERROR EN PARAMETROS RECIBIDOS PARA FLUSH");
+        return false; 
     }
     char* file_tag = params[0];
     
@@ -246,8 +281,8 @@ void execute_flush(char **params, int param_count) {
 
     if (tabla == NULL) { 
         log_error(worker_logger, "FLUSH: No se encontró la tabla de páginas para %s", file_tag);
-        notificar_master_fin_query(contexto->query_id, true);
-        return; 
+        notificar_master_fin_query(contexto->query_id, "ERROR TABLA PAGINAS INEXISTENTE");
+        return false; 
     }
     
     log_info(worker_logger, "## Query %d: Iniciando FLUSH para %s.", contexto->query_id, file_tag);
@@ -263,27 +298,30 @@ void execute_flush(char **params, int param_count) {
             enviar_buffer(fd_conexion_storage, worker_logger, direccion_fisica, tam_pagina);
             enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
 
-            if (recibir_operacion(fd_conexion_storage) == STORAGE_OK) {
+            if (recibir_operacion(fd_conexion_storage) != STORAGE_OK) {
+                log_error(worker_logger, "FLUSH: Storage devolvió error al escribir la página %d de %s.", i, file_tag);
+                notificar_master_fin_query(contexto->query_id, "ERROR FLUSH STORAGE");
+                return false; 
+            } else {
                 tabla->paginas[i].bit_modificado = false;
                 log_debug(worker_logger, "Página %d de %s flusheada a Storage.", i, file_tag);
-            } else {
-                log_error(worker_logger, "FLUSH: Storage devolvió error al escribir la página %d de %s.", i, file_tag);
-                // Decisión de diseño: ¿continuar o abortar? Por ahora, continuamos.
             }
         }
     }
     aplicar_retardo_memoria();
+    return true;
 }
 
-void execute_commit(char **params, int param_count) {
+bool execute_commit(char **params, int param_count) {
     if (param_count != 1) { 
         log_error(worker_logger, "COMMIT: Parámetros incorrectos.");
-        return; 
+        return false; 
     }
     char* file_tag = params[0];
 
     log_info(worker_logger, "COMMIT: Ejecutando FLUSH implícito para %s.", file_tag);
-    execute_flush(params, param_count);
+    if (!execute_flush(params, param_count))
+        return false; // Si el flush implícito falla, el commit también.
     
     enviar_operacion(fd_conexion_storage, COMMIT_TAG);
     enviar_string(fd_conexion_storage, worker_logger, file_tag);
@@ -292,15 +330,17 @@ void execute_commit(char **params, int param_count) {
     if (manejar_respuesta_storage("COMMIT", file_tag, NULL)) {
         // El log de "Instrucción realizada" ya se hace en el ciclo principal.
     }
+    else return false;
     aplicar_retardo_memoria();
+    return true;
 }
 
-void execute_tag(char **params, int param_count)
+bool execute_tag(char **params, int param_count)
 {
     if (param_count != 2) {
         log_error(worker_logger, "TAG: Cantidad de parámetros incorrecta. Se esperaban 2 (origen y destino).");
-        notificar_master_fin_query(contexto->query_id, true); // Notificar error
-        return;
+        notificar_master_fin_query(contexto->query_id, "ERROR EN PARAMETROS RECIBIDOS PARA TAG");
+        return false;
     }
 
     char* origen_file_tag = params[0];
@@ -317,8 +357,9 @@ void execute_tag(char **params, int param_count)
         // Nota: No es necesario crear una tabla de páginas aquí. Se creará si se
         // realiza un TRUNCATE, o sus páginas se cargarán bajo demanda con READ/WRITE.
     }
-    
+    else return false;
     aplicar_retardo_memoria();
+    return true;
 }
 
-void execute_end_op(char **params, int param_count){}
+bool execute_end_op(char **params, int param_count){ return true; }
