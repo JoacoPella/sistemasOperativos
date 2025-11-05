@@ -32,4 +32,5 @@ op_code read_block(const char *file_name, const char *tag_name, int nro_bloque_l
 op_code delete_tag(const char* file_name, const char* tag_name, int query_id);
 op_code tag_file(const char* origen_file, const char* origen_tag, const char* destino_file, const char* destino_tag, int query_id);
 op_code commit_tag(const char* file_name, const char* tag_name, int query_id);
+op_code fs_get_file_info(const char* file_name, const char* tag_name, int query_id, int* out_tamanio, char** out_estado);
 #endif

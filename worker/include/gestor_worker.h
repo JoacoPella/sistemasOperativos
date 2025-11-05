@@ -75,10 +75,16 @@ typedef struct {
     time_t timestamp_ultimo_uso;
 } t_pagina;
 
+typedef enum {
+    WORK_IN_PROGRESS,
+    COMMITED
+} t_estado_file; // Estado del archivo en nuestra memoria
+
 typedef struct {
-    char* file_tag_id; // es la clave para encontrar la tabla de paginas de un file:tag 
+    char* file_tag_id;
     t_pagina* paginas;
     int cant_paginas;
+    t_estado_file estado; 
 } t_tabla_de_paginas;
 
 typedef struct {

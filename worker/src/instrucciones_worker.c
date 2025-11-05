@@ -170,11 +170,49 @@ static bool gestionar_acceso_paginado(const char* file_tag, int direccion_logica
     char *file, *tag;
     parse_file_tag(file_tag, &file, &tag);
     t_tabla_de_paginas* tabla = obtener_tabla_paginas(file, tag);
-    free(file); free(tag);
 
+    // --- INICIO BUG 2 (WORKER 2): CREAR TABLA BAJO DEMANDA ---
     if (tabla == NULL) {
-        log_error(worker_logger, "## Query %d: No se encontró la tabla de páginas para %s", contexto->query_id, file_tag);
-        return false;
+        log_warning(worker_logger, "[WORKER-MEM] No existe tabla de páginas para %s. Solicitando info a Storage...", file_tag);
+        
+        enviar_operacion(fd_conexion_storage, GET_FILE_INFO); // Usamos el nuevo op_code
+        enviar_string(fd_conexion_storage, worker_logger, (char*)file_tag);
+        enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
+        
+        op_code respuesta = recibir_operacion(fd_conexion_storage);
+        
+        if (respuesta == STORAGE_OK) {
+            int tamanio_actual = recibir_entero(fd_conexion_storage, worker_logger);
+            char* estado_str = recibir_string(fd_conexion_storage, worker_logger);
+            
+            log_info(worker_logger, "[WORKER-MEM] Storage informó: %s - Tamaño: %d, Estado: %s", file_tag, tamanio_actual, estado_str);
+            
+            // Creamos la tabla con la info recibida
+            crear_o_actualizar_tabla_paginas(file, tag, tamanio_actual);
+            tabla = obtener_tabla_paginas(file, tag); // La obtenemos de nuevo
+            
+            if (string_equals_ignore_case(estado_str, "COMMITED")) {
+                tabla->estado = COMMITED;
+            } else {
+                tabla->estado = WORK_IN_PROGRESS;
+            }
+            free(estado_str);
+
+        } else {
+            // Si el Storage no nos da OK, es probable que el archivo no exista.
+            log_error(worker_logger, "## Query %d: No se pudo obtener información del archivo %s. El archivo no existe.", contexto->query_id, file_tag);
+            free(file); 
+            free(tag);
+            return false;
+        }
+    }
+
+    free(file); 
+    free(tag);
+
+    if (es_escritura && tabla->estado == COMMITED) {
+        log_error(worker_logger, "## Query %d: Error en WRITE - El File:Tag '%s' está confirmado (COMMITED).", contexto->query_id, file_tag);
+        return false; // <-- Simplemente devuelve false
     }
 
     int bytes_transferidos = 0;
@@ -195,6 +233,7 @@ static bool gestionar_acceso_paginado(const char* file_tag, int direccion_logica
         if (es_escritura) {
             memcpy(direccion_fisica, data_buffer + bytes_transferidos, bytes_a_copiar);
         } else {
+            // CORRECCIÓN de bug de lectura: el destino debe ser el buffer, el origen la memoria física
             memcpy(data_buffer + bytes_transferidos, direccion_fisica, bytes_a_copiar);
         }
         aplicar_retardo_memoria();
@@ -328,9 +367,18 @@ bool execute_commit(char **params, int param_count) {
     enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
 
     if (manejar_respuesta_storage("COMMIT", file_tag, NULL)) {
-        // El log de "Instrucción realizada" ya se hace en el ciclo principal.
+        char *file, *tag;
+        parse_file_tag(file_tag, &file, &tag);
+        t_tabla_de_paginas* tabla = obtener_tabla_paginas(file, tag);
+        if (tabla != NULL) {
+            tabla->estado = COMMITED;
+            log_info(worker_logger, "[WORKER-MEM] Marcada tabla de páginas para %s como COMMITED.", file_tag);
+        }
+        free(file); free(tag);
+        
     }
     else return false;
+    
     aplicar_retardo_memoria();
     return true;
 }

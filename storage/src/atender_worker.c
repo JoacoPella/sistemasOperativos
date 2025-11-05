@@ -226,6 +226,34 @@ void *atender_worker_storage(void *arg)
             break;
         }
 
+        case GET_FILE_INFO:
+        {
+            char *file_tag_str = recibir_string(fd, storage_logger);
+            int query_id = recibir_entero(fd, storage_logger);
+
+            char *file_name;
+            char *tag_name;
+            parse_file_tag(file_tag_str, &file_name, &tag_name);
+
+            int tamanio_archivo;
+            char *estado_archivo;
+
+            op_code resultado = fs_get_file_info(file_name, tag_name, query_id, &tamanio_archivo, &estado_archivo);
+
+            enviar_operacion(fd, resultado);
+            if (resultado == STORAGE_OK)
+            {
+                enviar_entero(fd, storage_logger, tamanio_archivo);
+                enviar_string(fd, storage_logger, estado_archivo);
+                free(estado_archivo);
+            }
+
+            free(file_tag_str);
+            free(file_name);
+            free(tag_name);
+            break;
+        }
+
         default:
             log_warning(storage_logger, "Mock Storage: operación desconocida %d recibida (fd=%d)", op, fd);
             enviar_operacion(fd, STORAGE_ERROR);

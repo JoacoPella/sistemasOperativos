@@ -71,6 +71,9 @@ typedef enum
     COMMIT_TAG,          
     DELETE_TAG,
 
+    // --- NUEVO OP_CODE ---
+    GET_FILE_INFO, // Worker pide info de un File:Tag
+
     //op_code respuesta STORAGE --> WORKER
     STORAGE_OK,
     STORAGE_ERROR,

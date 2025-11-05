@@ -3,19 +3,19 @@
 
 int main(int argc, char **argv)
 {
-    /*
+    
     if (argc < 3)
     {
         fprintf(stderr, "Uso: ./worker [archivo_config] [ID_Worker]\n");
         return EXIT_FAILURE;
     }
-    */
+    
 
-    //archivo_config = strdup(argv[1]); 
-    //worker_id = strdup(argv[2]);
+    archivo_config = strdup(argv[1]); 
+    worker_id = strdup(argv[2]);
 
-    archivo_config = "worker.config"; 
-    worker_id = "0";
+    //archivo_config = "worker.config"; 
+    //worker_id = "0";
 
     inicializar_worker(archivo_config); 
 

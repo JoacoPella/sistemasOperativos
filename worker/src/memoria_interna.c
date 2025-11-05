@@ -214,10 +214,14 @@ bool crear_o_actualizar_tabla_paginas(char *file, char *tag, int tamanio)
     }
     free(file_tag_id);
 
-    int cant_paginas = (tamanio + tam_pagina - 1) / tam_pagina;
+    int cant_paginas = (tamanio == 0) ? 0 : ((tamanio - 1) / tam_pagina + 1); // Cálculo corregido para 0 y múltiplos
     t_tabla_de_paginas *tabla = crear_tabla_paginas(file, tag, cant_paginas);
 
-    return tabla != NULL;
+    if (tabla != NULL) {
+        tabla->estado = WORK_IN_PROGRESS; // <-- CAMBIO AQUÍ: Inicializar estado
+        return true;
+    }
+    return false;
 }
 
 //==============================================================================

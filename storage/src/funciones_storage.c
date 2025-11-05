@@ -1210,3 +1210,31 @@ op_code commit_tag(const char *file_name, const char *tag_name, int query_id)
     pthread_mutex_unlock(&g_mutex_fs); // Desbloquear mutex del FS
     return resultado;
 }
+
+op_code fs_get_file_info(const char* file_name, const char* tag_name, int query_id, int* out_tamanio, char** out_estado)
+{
+    // Bloqueamos para una lectura segura del metadata
+    pthread_mutex_lock(&g_mutex_fs);
+
+    char* path_tag = string_from_format("%s/files/%s/%s", punto_montaje, file_name, tag_name);
+    char* path_metadata = string_from_format("%s/metadata.config", path_tag);
+    op_code resultado = STORAGE_OK;
+    
+    t_config* config_metadata = config_create(path_metadata);
+    
+    if (config_metadata == NULL) {
+        log_warning(storage_logger, "##%d - GET_FILE_INFO: No se encontró el metadata para %s:%s.", query_id, file_name, tag_name);
+        resultado = STORAGE_ERROR_TAG_INEXISTENTE;
+    } else {
+        *out_tamanio = config_get_int_value(config_metadata, "TAMAÑO");
+        *out_estado = strdup(config_get_string_value(config_metadata, "ESTADO"));
+        config_destroy(config_metadata);
+        
+        log_info(storage_logger, "##%d - GET_FILE_INFO: Enviando info de %s:%s (Tamaño: %d, Estado: %s)", query_id, file_name, tag_name, *out_tamanio, *out_estado);
+    }
+
+    pthread_mutex_unlock(&g_mutex_fs);
+    free(path_tag);
+    free(path_metadata);
+    return resultado;
+}
