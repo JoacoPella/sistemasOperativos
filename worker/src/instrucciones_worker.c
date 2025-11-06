@@ -212,6 +212,7 @@ static bool gestionar_acceso_paginado(const char* file_tag, int direccion_logica
 
     if (es_escritura && tabla->estado == COMMITED) {
         log_error(worker_logger, "## Query %d: Error en WRITE - El File:Tag '%s' está confirmado (COMMITED).", contexto->query_id, file_tag);
+        //notificar_master_fin_query(contexto->query_id, "ERROR ESCRITURA NO PERMITIDA");
         return false; // <-- Simplemente devuelve false
     }
 
