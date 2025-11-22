@@ -30,7 +30,7 @@ void* ciclo_planificador(void* arg) {
                 if (!a_desalojar) 
                     log_info(master_logger, "No hay queries de menor prioridad en ejecución para desalojar");
                 else 
-                    enviar_senal_desalojo(a_desalojar->worker_asignado);
+                    enviar_senal_desalojo(a_desalojar->id_worker_asignado);
             }
             continue; // si no hay worker siempre implica replanificar
         }
