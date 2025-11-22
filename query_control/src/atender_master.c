@@ -21,7 +21,9 @@ void* atender_master(void* args) {
                 break;
             }
             case END: {
-                log_info(query_control_logger, "## Query Finalizada - <END>");
+                char* motivo_error = recibir_string(fd_conexion_master, query_control_logger);
+                log_info(query_control_logger, "## Query Finalizada - motivo: %s", motivo_error);
+                free(motivo_error);
                 pthread_exit(NULL);
             }
             case WORKER_DOWN: {

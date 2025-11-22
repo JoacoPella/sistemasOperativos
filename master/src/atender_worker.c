@@ -27,14 +27,15 @@ void* atender_worker(void* args) {
                         // Si es un error, recibimos el string con el motivo
                         char* motivo_error = recibir_string(fd_worker, master_logger);
                         if (motivo_error) {
-                            log_error(master_logger, "## Se terminó la Query %d en el Worker %d con error (Motivo: %s)", query->id, worker->id, motivo_error);
-                            free(motivo_error);
+                            log_info(master_logger, "## Se terminó la Query %d en el Worker %d con error", query->id, worker->id);
                         } else {
                             log_error(master_logger, "## Se terminó la Query %d en el Worker %d con error (No se pudo recibir el motivo)", query->id, worker->id);
                         }
+                        enviar_operacion(query->fd_query_control, END);
+                        enviar_string(query->fd_query_control, master_logger, motivo_error);
+                        free(motivo_error);
                     }
                     cambiar_estado_query(query, EXIT);
-                    enviar_operacion(query->fd_query_control, END);
                 }
 
                 liberar_worker(worker);
