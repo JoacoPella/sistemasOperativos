@@ -6,6 +6,12 @@ int main(int argc, char** argv) {
     
     if (argc != 4) {
         fprintf(stderr, "Uso: %s <archivo_config> <archivo_query> <prioridad>\n", argv[0]);
+        // queryControl.config concurrencia_A 1
+        // queryControl.config concurrencia_B 2
+        // queryControl.config setup_concurrencia 0
+        // queryControl.config test 1
+        // queryControl.config test2 2
+        // queryControl.config test_deduplicacion 0
         exit(EXIT_FAILURE);
     }
 

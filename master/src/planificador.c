@@ -17,7 +17,7 @@ void* ciclo_aging(void* arg) {
             pthread_mutex_lock(&query->mutex_interno);
             if(query->prioridad > 0)
                 query->prioridad--;
-                pthread_mutex_unlock(&query->mutex_interno);
+            pthread_mutex_unlock(&query->mutex_interno);
             log_info(master_logger, "Aging: Query %d -> Nueva Prioridad: %d", query->id, query->prioridad);
         }
         pthread_mutex_unlock(&cola_ready->mutex);
