@@ -2,11 +2,32 @@
 
 static pthread_t hilo_planificador;
 static bool planificador_activo = true;
+static pthread_t hilo_aging;
+
+void* ciclo_aging(void* arg) {
+    while(planificador_activo) {
+        sleep(tiempo_again);
+
+        if (!planificador_activo) break;
+
+        log_info(master_logger, "Iniciando ciclo de Aging...");
+        pthread_mutex_lock(&cola_ready->mutex);
+        for(int i = 0; i < list_size(cola_ready->lista); i++) {
+            query_t* query = list_get(cola_ready->lista, i);
+            pthread_mutex_lock(&query->mutex_interno);
+            if(query->prioridad > 0)
+                query->prioridad--;
+                pthread_mutex_unlock(&query->mutex_interno);
+            log_info(master_logger, "Aging: Query %d -> Nueva Prioridad: %d", query->id, query->prioridad);
+        }
+        pthread_mutex_unlock(&cola_ready->mutex);
+    }
+    return NULL;
+}
 
 void* ciclo_planificador(void* arg) {
     while (planificador_activo) {
         log_info(master_logger, "Esperando evento de replanificación...");
-        // deberia poner un semaforo para bloquear hasta que haya algo en READY o un worker libre
         sem_wait(&sem_replanificar);
 
         log_info(master_logger, "Replanificando...");
@@ -52,12 +73,16 @@ void* ciclo_planificador(void* arg) {
 
 void iniciar_planificador() {
     planificador_activo = true;
+    if (strcmp(algoritmo_planificacion, "PRIORIDADES") == 0) 
+        pthread_create(&hilo_aging, NULL, ciclo_aging, NULL);
     pthread_create(&hilo_planificador, NULL, ciclo_planificador, NULL);
     pthread_join(hilo_planificador, NULL);
 }
 
 void detener_planificador() {
     planificador_activo = false;
+    if (strcmp(algoritmo_planificacion, "PRIORIDADES") == 0) 
+           pthread_join(hilo_aging, NULL);
     sem_post(&sem_replanificar);
     pthread_join(hilo_planificador, NULL);
 }
