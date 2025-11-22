@@ -15,13 +15,24 @@ void* atender_worker(void* args) {
 
 
         switch (op) {
-            case QUERY_FINALIZADA: {
-                // Query finalizada correctamente
+            case QUERY_FINALIZADA:
+            case QUERY_ERROR: {
                 id_query = recibir_entero(fd_worker, master_logger);
                 query_t* query = buscar_y_remover_query_por_id(cola_exec, id_query);
 
                 if (query) {
-                    log_info(master_logger, "## Se terminó la Query %d en el Worker %d", query->id, worker->id);
+                    if (op == QUERY_FINALIZADA) {
+                        log_info(master_logger, "## Se terminó la Query %d en el Worker %d (Finalización correcta)", query->id, worker->id);
+                    } else {
+                        // Si es un error, recibimos el string con el motivo
+                        char* motivo_error = recibir_string(fd_worker, master_logger);
+                        if (motivo_error) {
+                            log_error(master_logger, "## Se terminó la Query %d en el Worker %d con error (Motivo: %s)", query->id, worker->id, motivo_error);
+                            free(motivo_error);
+                        } else {
+                            log_error(master_logger, "## Se terminó la Query %d en el Worker %d con error (No se pudo recibir el motivo)", query->id, worker->id);
+                        }
+                    }
                     cambiar_estado_query(query, EXIT);
                     enviar_operacion(query->fd_query_control, END);
                 }

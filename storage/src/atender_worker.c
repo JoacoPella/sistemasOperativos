@@ -1,108 +1,275 @@
 #include "../include/atender_worker.h"
 
-void* atender_worker_storage(void* arg) {
-    int fd = *((int*)arg);
+void *atender_worker_storage(void *arg)
+{
+    t_worker_info *info = (t_worker_info *)arg;
+    int fd = info->fd;
 
-    log_info(storage_logger, "Mock Storage: nueva conexión de Worker (fd=%d)", fd);
+    log_info(storage_logger, "[STORAGE] Atendiendo a Worker %s (fd=%d)", info->worker_id, fd);
 
     int op;
-    while (1) {
+    while (1)
+    {
         op = recibir_operacion(fd);
-        if (op == -1) {
-            log_info(storage_logger, "Mock Storage: Worker desconectado (fd=%d)", fd);
+
+        // Aplicar retardo de operación
+        usleep(retardo_operacion * 1000);
+
+        if (op == -1)
+        {
             break;
         }
 
-        switch (op) {
-            case CREATE_FILE:
-                // CREATE_FILE: según nota "NO ESPERA RECIBIR NADA"
-                log_info(storage_logger, "Mock Storage: CREATE_FILE recibido (fd=%d). Respondiendo STORAGE_OK.", fd);
-                enviar_operacion(fd, STORAGE_OK);
-                break;
+        switch (op)
+        {
+        case CREATE_FILE:
+        {
+            // El worker envía: file_tag (string), query_id (int)
+            char *file_tag_str = recibir_string(fd, storage_logger);
+            int query_id = recibir_entero(fd, storage_logger);
 
-            case TRUNCATE_FILE: {
-                // recibir: string file_tag, entero nuevo_tamanio
-                char* file_tag = recibir_string(fd, storage_logger);
-                int nuevo_tamanio = recibir_entero(fd, storage_logger);
+            char *file_name;
+            char *tag_name;
+            parse_file_tag(file_tag_str, &file_name, &tag_name);
 
-                log_info(storage_logger, "Mock Storage: TRUNCATE_FILE %s -> size %d (fd=%d)", file_tag ? file_tag : "(null)", nuevo_tamanio, fd);
+            op_code resultado = create_file(file_name, tag_name, query_id);
 
-                // Simular OK
-                enviar_operacion(fd, STORAGE_OK);
+            if (resultado == STORAGE_OK)
+            {
+                // LOG MINIMO OBLIGATORIO
+                log_info(storage_logger, "## %d - File Creado %s", query_id, file_tag_str);
+            }
+            else
+            {
+                log_error(storage_logger, "Error CREATE: El File:Tag '%s' ya existe.", file_tag_str);
+            }
+            enviar_operacion(fd, resultado);
 
-                if (file_tag) free(file_tag);
-                break;
+            free(file_tag_str);
+            free(file_name);
+            free(tag_name);
+            break;
+        }
+
+        case TRUNCATE_FILE:
+        {
+            char *file_tag_str = recibir_string(fd, storage_logger);
+            int nuevo_tamanio = recibir_entero(fd, storage_logger);
+            int query_id = recibir_entero(fd, storage_logger);
+
+            char *file_name;
+            char *tag_name;
+            parse_file_tag(file_tag_str, &file_name, &tag_name);
+
+            op_code resultado = truncate_file(file_name, tag_name, nuevo_tamanio, query_id);
+
+            if (resultado == STORAGE_OK)
+            {
+                // LOG MINIMO OBLIGATORIO
+                log_info(storage_logger, "## %d - File Truncado %s - Tamaño: %d", query_id, file_tag_str, nuevo_tamanio);
+            }
+            else if (resultado == STORAGE_ERROR_FILE_INEXISTENTE)
+            {
+                log_error(storage_logger, "Error TRUNCATE: El File:Tag '%s' no existe.", file_tag_str);
+            }
+            else if (resultado == STORAGE_ERROR_ESCRITURA_NO_PERMITIDA)
+            {
+                log_error(storage_logger, "Error TRUNCATE: El File:Tag '%s' está confirmado (COMMITED).", file_tag_str);
+            }
+            enviar_operacion(fd, resultado);
+
+            free(file_tag_str);
+            free(file_name);
+            free(tag_name);
+            break;
+        }
+
+        case WRITE_BLOCK_STORAGE:
+        {
+            char *file_tag_str = recibir_string(fd, storage_logger);
+            int nro_bloque_logico = recibir_entero(fd, storage_logger);
+            void *buffer = recibir_buffer(fd, storage_logger, block_size);
+            int query_id = recibir_entero(fd, storage_logger);
+
+            char *file_name;
+            char *tag_name;
+            parse_file_tag(file_tag_str, &file_name, &tag_name);
+
+            log_debug(storage_logger, "[FLUSH] Recibida petición WRITE para %s, bloque %d", file_tag_str, nro_bloque_logico);
+            op_code resultado = write_block(file_name, tag_name, nro_bloque_logico, buffer, query_id);
+            usleep(retardo_acceso_bloque * 1000);
+
+            if (resultado == STORAGE_OK)
+            {
+                // LOG MINIMO OBLIGATORIO
+                log_info(storage_logger, "## %d - Bloque Lógico Escrito %s - Número de Bloque: %d", query_id, file_tag_str, nro_bloque_logico);
+                log_debug(storage_logger, "[FLUSH] Escritura exitosa. Enviando STORAGE_OK a Worker.");
+            }
+            else
+            {
+                // Log de errores específicos
+                log_error(storage_logger, "[FLUSH] Escritura falló. Enviando código de error %d a Worker.", resultado);
+            }
+            enviar_operacion(fd, resultado);
+
+            free(file_tag_str);
+            free(file_name);
+            free(tag_name);
+            free(buffer);
+            break;
+        }
+
+        case READ_BLOCK_STORAGE:
+        {
+            char *file_tag_str = recibir_string(fd, storage_logger);
+            int nro_bloque_logico = recibir_entero(fd, storage_logger);
+            int query_id = recibir_entero(fd, storage_logger);
+
+            char *file_name;
+            char *tag_name;
+            parse_file_tag(file_tag_str, &file_name, &tag_name);
+            void *buffer_lectura = NULL;
+
+            op_code resultado = read_block(file_name, tag_name, nro_bloque_logico, &buffer_lectura, query_id);
+            usleep(retardo_acceso_bloque * 1000); // Aplicar retardo de acceso a bloque
+
+            enviar_operacion(fd, resultado);
+            if (resultado == STORAGE_OK)
+            {
+                // LOG MINIMO OBLIGATORIO
+                log_info(storage_logger, "## %d - Bloque Lógico Leído %s - Número de Bloque: %d", query_id, file_tag_str, nro_bloque_logico);
+                enviar_buffer(fd, storage_logger, buffer_lectura, block_size);
+                free(buffer_lectura);
             }
 
-            case WRITE_BLOCK_STORAGE: {
-                // recibir: string file_tag, entero pagina_idx, buffer datos, tam_pagina
-                char* file_tag = recibir_string(fd, storage_logger);
-                int pagina_idx = recibir_entero(fd, storage_logger);
+            free(file_tag_str);
+            free(file_name);
+            free(tag_name);
+            break;
+        }
 
-                // Para recibir buffer asumimos función recibir_buffer que devuelve puntero y setea tamaño
-                void* datos = recibir_buffer(fd, storage_logger, block_size);
+        case TAG_FILE:
+        {
+            char *origen_str = recibir_string(fd, storage_logger);
+            char *destino_str = recibir_string(fd, storage_logger);
+            int query_id = recibir_entero(fd, storage_logger);
 
-                log_info(storage_logger, "Mock Storage: WRITE_BLOCK_STORAGE %s page %d size %d (fd=%d)",
-                         file_tag ? file_tag : "(null)", pagina_idx, block_size, fd);
+            char *origen_file, *origen_tag, *destino_file, *destino_tag;
+            parse_file_tag(origen_str, &origen_file, &origen_tag);
+            parse_file_tag(destino_str, &destino_file, &destino_tag);
 
-                // Simular write exitoso -> STORAGE_OK
-                enviar_operacion(fd, STORAGE_OK);
+            op_code resultado = tag_file(origen_file, origen_tag, destino_file, destino_tag, query_id);
 
-                if (datos) free(datos);
-                if (file_tag) free(file_tag);
-                break;
+            if (resultado == STORAGE_OK)
+            {
+                // LOG MINIMO OBLIGATORIO
+                log_info(storage_logger, "## %d - Tag creado %s", query_id, destino_str);
+            }
+            else
+            {
+                // Log de errores
+            }
+            enviar_operacion(fd, resultado);
+
+            free(origen_str);
+            free(destino_str);
+            free(origen_file);
+            free(origen_tag);
+            free(destino_file);
+            free(destino_tag);
+            break;
+        }
+
+        case COMMIT_TAG:
+        {
+            char *file_tag_str = recibir_string(fd, storage_logger);
+            int query_id = recibir_entero(fd, storage_logger);
+
+            char *file_name;
+            char *tag_name;
+            parse_file_tag(file_tag_str, &file_name, &tag_name);
+
+            op_code resultado = commit_tag(file_name, tag_name, query_id);
+            if (resultado == STORAGE_OK)
+            {
+                // LOG MINIMO OBLIGATORIO
+                log_info(storage_logger, "## %d - Commit de File:Tag %s", query_id, file_tag_str);
+            }
+            enviar_operacion(fd, resultado);
+
+            free(file_tag_str);
+            free(file_name);
+            free(tag_name);
+            break;
+        }
+
+        case DELETE_TAG:
+        {
+            char *file_tag_str = recibir_string(fd, storage_logger);
+            int query_id = recibir_entero(fd, storage_logger);
+
+            char *file_name;
+            char *tag_name;
+            parse_file_tag(file_tag_str, &file_name, &tag_name);
+
+            op_code resultado = delete_tag(file_name, tag_name, query_id);
+            if (resultado == STORAGE_OK)
+            {
+                // LOG MINIMO OBLIGATORIO
+                log_info(storage_logger, "## %d - Tag Eliminado %s", query_id, file_tag_str);
+            }
+            enviar_operacion(fd, resultado);
+
+            free(file_tag_str);
+            free(file_name);
+            free(tag_name);
+            break;
+        }
+
+        case GET_FILE_INFO:
+        {
+            char *file_tag_str = recibir_string(fd, storage_logger);
+            int query_id = recibir_entero(fd, storage_logger);
+
+            char *file_name;
+            char *tag_name;
+            parse_file_tag(file_tag_str, &file_name, &tag_name);
+
+            int tamanio_archivo;
+            char *estado_archivo;
+
+            op_code resultado = fs_get_file_info(file_name, tag_name, query_id, &tamanio_archivo, &estado_archivo);
+
+            enviar_operacion(fd, resultado);
+            if (resultado == STORAGE_OK)
+            {
+                enviar_entero(fd, storage_logger, tamanio_archivo);
+                enviar_string(fd, storage_logger, estado_archivo);
+                free(estado_archivo);
             }
 
-            case TAG_FILE: {
-                // recibir: origen_file_tag, destino_file_tag
-                char* origen = recibir_string(fd, storage_logger);
-                char* destino = recibir_string(fd, storage_logger);
+            free(file_tag_str);
+            free(file_name);
+            free(tag_name);
+            break;
+        }
 
-                log_info(storage_logger, "Mock Storage: TAG_FILE de '%s' a '%s' (fd=%d)", origen ? origen : "(null)", destino ? destino : "(null)", fd);
-
-                // Simular OK
-                enviar_operacion(fd, STORAGE_OK);
-
-                if (origen) free(origen);
-                if (destino) free(destino);
-                break;
-            }
-
-            case COMMIT_TAG: {
-                // recibir: file_tag
-                char* file_tag = recibir_string(fd, storage_logger);
-
-                log_info(storage_logger, "Mock Storage: COMMIT_TAG %s (fd=%d)", file_tag ? file_tag : "(null)", fd);
-
-                // Simular OK
-                enviar_operacion(fd, STORAGE_OK);
-
-                if (file_tag) free(file_tag);
-                break;
-            }
-
-            case DELETE_TAG: {
-                // recibir: file_tag
-                char* file_tag = recibir_string(fd, storage_logger);
-
-                log_info(storage_logger, "Mock Storage: DELETE_TAG %s (fd=%d)", file_tag ? file_tag : "(null)", fd);
-
-                // Simular OK
-                enviar_operacion(fd, STORAGE_OK);
-
-                if (file_tag) free(file_tag);
-                break;
-            }
-
-            default:
-                log_warning(storage_logger, "Mock Storage: operación desconocida %d recibida (fd=%d)", op, fd);
-                // Responder con error genérico si hace falta:
-                enviar_operacion(fd, STORAGE_ERROR);
-                break;
+        default:
+            log_warning(storage_logger, "Mock Storage: operación desconocida %d recibida (fd=%d)", op, fd);
+            enviar_operacion(fd, STORAGE_ERROR);
+            break;
         }
     }
 
+    pthread_mutex_lock(&g_mutex_worker_count);
+    g_worker_count--;
+    // LOG MINIMO OBLIGATORIO
+    log_info(storage_logger, "## Se desconecta el Worker %s - Cantidad de Workers: %d", info->worker_id, g_worker_count);
+    pthread_mutex_unlock(&g_mutex_worker_count);
+
+    free(info->worker_id);
+    free(info);
     close(fd);
-    log_info(storage_logger, "Mock Storage: cerrada conexión Worker (fd=%d)", fd);
+
     pthread_exit(NULL);
 }

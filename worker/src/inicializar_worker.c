@@ -147,15 +147,17 @@ void esperar_instrucciones_master()
         op_code operacion = recibir_operacion(fd_conexion_master);
         if (operacion <= 0)
         {
-            log_error(worker_logger, "Desconexion o error con Master");
+            log_error(worker_logger, "Desconexion o error con Master. Terminando worker.");
             break;
         }
+
         if (operacion == ASIGNAR_QUERY)
         {
             current_query_id = recibir_entero(fd_conexion_master, worker_logger);
             char *relative_path = recibir_string(fd_conexion_master, worker_logger);
             pc = recibir_entero(fd_conexion_master, worker_logger);
 
+            // --- Preparación de la Query ---
             char *full_path = string_new();
             string_append_with_format(&full_path, "%s/%s", path_query, relative_path);
             log_info(worker_logger, "## Query %d: Se recibe la Query. El path de operaciones es: %s", current_query_id, full_path);
@@ -164,13 +166,15 @@ void esperar_instrucciones_master()
             if (instrucciones == NULL || list_is_empty(instrucciones))
             {
                 log_error(worker_logger, "Error cargando instrucciones");
+                notificar_master_fin_query(current_query_id, "ERROR CARGA INSTRUCCIONES");
                 free(full_path);
                 free(relative_path);
-                continue;
+                continue; // Esperar la siguiente query
             }
 
             inicializar_contexto(current_query_id, pc, instrucciones);
 
+            // --- Ejecución de la Query ---
             run_query_cycle();
 
             //list_destroy_and_destroy_elements(instrucciones, (void *)free);

@@ -8,11 +8,13 @@ void* atender_master(void* args) {
 
         switch (op) {
             case QUERY_READ_OK: {
-                char* payload = recibir_string(fd_conexion_master, query_control_logger);
-                if (payload) {
+                char* file_tag = recibir_string(fd_conexion_master, query_control_logger);
+                char* contenido = recibir_string(fd_conexion_master, query_control_logger);
+                if (file_tag && contenido) {
                     // ## Lectura realizada: File <File:Tag>, contenido: <CONTENIDO>
-                    log_info(query_control_logger, "## Lectura realizada: File <File:Tag>, contenido: %s", payload);
-                    free(payload);
+                    log_info(query_control_logger, "## Lectura realizada: File %s, contenido: %s", file_tag, contenido);
+                    free(file_tag);
+                    free(contenido);
                 } else {
                     log_error(query_control_logger, "Error recibiendo READ");
                 }
