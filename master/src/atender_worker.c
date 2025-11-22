@@ -44,7 +44,7 @@ void* atender_worker(void* args) {
             case QUERY_DOWN: {
                 // TODO: que lo reciba por socket
                 id_query = recibir_entero(fd_worker, master_logger);
-                id_query = worker->query_asignada; 
+                // id_query = worker->query_asignada; 
 
                 // Remover la query de la cola de ejecución
                 query_t* query = buscar_y_remover_query_por_id(cola_exec, id_query);
@@ -97,6 +97,21 @@ void* atender_worker(void* args) {
                 }
 
                 free(string_recibido);
+                break;
+            }
+            // atender desalojo de Query Control Exitoso
+            case DESALOJO_PC: {
+                id_query = recibir_entero(fd_worker, master_logger);
+                // sacar la query de exec
+                query_t* query = buscar_y_remover_query_por_id(cola_exec, id_query);
+                if (query) {
+                    cambiar_estado_query(query, READY);
+                    agregar_lista(lista_querys, query);
+                }
+                else {
+                    log_error(master_logger, "No se encontró la Query id: %d, en Cola EXEC para desalojar", id_query);
+                }
+                sem_post(&sem_replanificar);
                 break;
             }
             // caso desalojo el id y el pc
