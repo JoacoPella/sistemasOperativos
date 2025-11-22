@@ -7,6 +7,7 @@ int main(int argc, char **argv)
     if (argc < 3)
     {
         fprintf(stderr, "Uso: ./worker [archivo_config] [ID_Worker]\n");
+        // ./bin/worker worker.config 1
         return EXIT_FAILURE;
     }
     
