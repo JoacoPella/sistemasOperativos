@@ -2,16 +2,8 @@
 
 int main(int argc, char** argv) {
 
-    inicializarQueryControl();
-    
     if (argc != 4) {
         fprintf(stderr, "Uso: %s <archivo_config> <archivo_query> <prioridad>\n", argv[0]);
-        // queryControl.config concurrencia_A 1
-        // queryControl.config concurrencia_B 2
-        // queryControl.config setup_concurrencia 0
-        // queryControl.config test 1
-        // queryControl.config test2 2
-        // queryControl.config test_deduplicacion 0
         exit(EXIT_FAILURE);
     }
 
@@ -19,11 +11,16 @@ int main(int argc, char** argv) {
     char* archivo_query = argv[2];
     int prioridad = atoi(argv[3]);
 
-    // Logeo lo que se manda
-    log_debug(query_control_logger, "archivo_config: %s", archivo_config);
-    log_debug(query_control_logger, "archivo_query: %s", archivo_query);
-    log_debug(query_control_logger, "prioridad: %i", prioridad);
+    //    char* archivo_config = "query.config";
+    // char* archivo_query = "FIFO_1";
+    // int prioridad = atoi("4");
 
+    // Logeo lo que se manda
+    // fprintf("archivo_config: %s", archivo_config);
+    // fprintf("archivo_query: %s", archivo_query);
+    // fprintf("prioridad: %s", argv[3]);
+
+    inicializarQueryControl();
     iniciar_conexion_con_master(archivo_config, archivo_query, prioridad);
 
     // Crear hilo para atender al Master

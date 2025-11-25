@@ -2,8 +2,8 @@
 
 void inicializarQueryControl()
 {
-    inicializar_logs();
     inicializar_configs();
+    inicializar_logs();
 }
 
 void inicializar_logs()
@@ -22,7 +22,7 @@ void inicializar_configs()
 
     if (query_control_config == NULL)
     {
-        log_error(query_control_logger, "Ocurrio un error con las configs");
+        // log_error(query_control_logger, "Ocurrio un error con las configs");
         exit(EXIT_FAILURE);
     }
 
