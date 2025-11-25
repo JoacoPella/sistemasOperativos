@@ -6,7 +6,9 @@ static pthread_t hilo_aging;
 
 void* ciclo_aging(void* arg) {
     while(planificador_activo) {
-        sleep(tiempo_again);
+        log_warning(master_logger, "Aging: entrando al sleep por %d segundos...", tiempo_again);
+        sleep(tiempo_again / 1000); 
+        log_warning(master_logger, "Aging: despertando del sleep");
 
         if (!planificador_activo) break;
 

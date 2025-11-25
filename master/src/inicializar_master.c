@@ -39,6 +39,7 @@ void inicializar_configs()
 
     puerto_escucha = config_get_string_value(master_config, "PUERTO_ESCUCHA");
     algoritmo_planificacion = config_get_string_value(master_config, "ALGORITMO_PLANIFICACION");
+    log_info(master_logger, "algoritmo_planificacion: %s", algoritmo_planificacion);
     tiempo_again = config_get_int_value(master_config, "TIEMPO_AGING");
     log_level = parse_log_level(config_get_string_value(master_config, "LOG_LEVEL"));
 }
