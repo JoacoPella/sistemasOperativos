@@ -96,8 +96,8 @@ query_t* get_query_menor_prioridad_exec(int prioridad) {
     query_t* menor = NULL;
     for (int i = 0; i < cola_exec->lista->elements_count; i++) {
         query_t* query = list_get(cola_exec->lista, i);
-        if (query->prioridad < prioridad) {
-            if (!menor || query->prioridad < menor->prioridad) {
+        if (query->prioridad > prioridad) {
+            if (!menor || query->prioridad > menor->prioridad) {
                 menor = query;
             }
         }
@@ -112,7 +112,7 @@ query_t* remover_query_mayor_prioridad_ready() {
     int idx_mayor = -1;
     for (int i = 0; i < cola_ready->lista->elements_count; i++) {
         query_t* query = list_get(cola_ready->lista, i);
-        if (!mayor || query->prioridad > mayor->prioridad) {
+        if (!mayor || query->prioridad < mayor->prioridad) { 
             mayor = query;
             idx_mayor = i;
         }   
@@ -129,7 +129,7 @@ query_t* get_query_mayor_prioridad_ready() {
     query_t* mayor = NULL;
     for (int i = 0; i < cola_ready->lista->elements_count; i++) {
         query_t* query = list_get(cola_ready->lista, i);
-        if (!mayor || query->prioridad > mayor->prioridad) {
+        if (!mayor || query->prioridad < mayor->prioridad) {  // Cambio: < en lugar de >
             mayor = query;
         }   
     }

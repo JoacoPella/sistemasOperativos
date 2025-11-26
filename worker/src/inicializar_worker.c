@@ -140,6 +140,12 @@ void iniciar_conexiones_iniciales(char *worker_id)
     recibir_handshake(fd_conexion_master, "Master");
 }
 
+pthread_t hilo_query_execution;
+void* ejecutar_query_thread() {
+    run_query_cycle();
+    return NULL;
+}
+
 void esperar_instrucciones_master()
 {
     while (1)
@@ -171,15 +177,22 @@ void esperar_instrucciones_master()
                 free(relative_path);
                 continue; // Esperar la siguiente query
             }
-
             inicializar_contexto(current_query_id, pc, instrucciones);
 
             // --- Ejecución de la Query ---
-            run_query_cycle();
+            pthread_create(&hilo_query_execution, NULL, ejecutar_query_thread, NULL);
+            // pthread_join(hilo_query_execution, NULL);
 
             //list_destroy_and_destroy_elements(instrucciones, (void *)free);
             free(full_path);
             free(relative_path);
+        }
+        if (operacion == DESALOJAR_QUERY) 
+            desalojar_query_en_proceso=true;
+        if (operacion == -1)
+        {
+            log_info(worker_logger, "Desconexion de Master. Terminando worker.");
+            break;
         }
         else
         {

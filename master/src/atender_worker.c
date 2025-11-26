@@ -5,6 +5,7 @@ void* atender_worker(void* args) {
     int fd_worker = worker->fd;
     int id_query;
     int op;
+    int pc;
 
     while (1) {
         // sleep(5); // para test ;
@@ -106,17 +107,24 @@ void* atender_worker(void* args) {
             }
             // atender desalojo de Query Control Exitoso
             case DESALOJO_PC: {
+                log_debug(master_logger, "## Se recibio DESALOJO_PC de la Query %d en el Worker %d al Query Control ", id_query, worker->id);
                 id_query = recibir_entero(fd_worker, master_logger);
+                pc = recibir_entero(fd_worker, master_logger);
                 // sacar la query de exec
                 query_t* query = buscar_y_remover_query_por_id(cola_exec, id_query);
                 if (query) {
+                    query->pc = pc;
                     cambiar_estado_query(query, READY);
-                    agregar_lista(lista_querys, query);
+                    agregar_lista(cola_ready, query);
                 }
                 else {
                     log_error(master_logger, "No se encontró la Query id: %d, en Cola EXEC para desalojar", id_query);
                 }
+
+                liberar_worker(worker);
                 sem_post(&sem_replanificar);
+                log_debug(master_logger, "replanifica por desalo");
+                
                 break;
             }
             // caso desalojo el id y el pc

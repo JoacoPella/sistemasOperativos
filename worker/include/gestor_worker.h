@@ -32,6 +32,7 @@ extern int current_query_id;
 extern int tamano_pagina;
 extern int tam_pagina;
 extern int fs_size;
+extern bool desalojar_query_en_proceso;
 
 //=================
 //== ESTRUCTURAS ==

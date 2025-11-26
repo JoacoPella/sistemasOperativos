@@ -3,6 +3,7 @@
 
 #include "gestor_worker.h"
 #include "instrucciones_worker.h"
+#include "controlador_query.h"
 
 //===========================
 //==== HEADERS FUNCIONES ====

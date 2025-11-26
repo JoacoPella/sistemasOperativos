@@ -5,6 +5,7 @@ void run_query_cycle()
 {
     t_opcode opcode = INVALID; 
 
+
     while (contexto->pc < list_size(contexto->instrucciones) && !contexto->interrupcion)
     {
         char *linea = list_get(contexto->instrucciones, contexto->pc);
@@ -46,17 +47,24 @@ void run_query_cycle()
         }
 
         contexto->pc++;
+
+        if (desalojar_query_en_proceso) {
+            log_info(worker_logger, "Query %d: Desalojo solicitado durante ejecución.", contexto->query_id);
+            manejar_desalojo_query(fd_conexion_master);
+            break;
+        }
     }
 
-    if (contexto->interrupcion) {
-        log_info(worker_logger, "Query %d: Ejecución interrumpida por desalojo.", contexto->query_id);
-        // Cuando hay desalojo, no se notifica el fin, se espera a ser reanudada.
-    } else {
+    // if (contexto->interrupcion) {
+    //     log_info(worker_logger, "Query %d: Ejecución interrumpida por desalojo.", contexto->query_id);
+    //     // Cuando hay desalojo, no se notifica el fin, se espera a ser reanudada.
+    // } else {
 
         if (contexto->pc >= list_size(contexto->instrucciones) || (opcode == END_OP)) {
             notificar_master_fin_query(contexto->query_id, NULL); // NULL significa finalización correcta
         }
-    }
+
+    // }
 }
 
 
