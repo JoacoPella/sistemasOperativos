@@ -18,4 +18,6 @@ bool execute_flush(char **params, int param_count);
 bool execute_delete(char **params, int param_count);
 bool execute_end_op(char **params, int param_count);
 
+void realizar_flush_completo_memoria();
+void iterador_guardar_paginas_modificadas(char *key, void *value);
 #endif

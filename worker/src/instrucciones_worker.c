@@ -412,3 +412,45 @@ bool execute_tag(char **params, int param_count)
 }
 
 bool execute_end_op(char **params, int param_count){ return true; }
+
+
+void iterador_guardar_paginas_modificadas(char *key, void *value) {
+    t_tabla_de_paginas *tabla = (t_tabla_de_paginas *)value;
+
+    for (int i = 0; i < tabla->cant_paginas; i++) {
+        
+        // Que esté en RAM (Presencia) Y que haya sido modificada (Dirty)
+        if (tabla->paginas[i].bit_presencia && tabla->paginas[i].bit_modificado) {
+            
+            int nro_marco = tabla->paginas[i].nro_marco;
+            void *datos_pagina = espacio_memoria_principal + (nro_marco * tam_pagina);
+
+            log_info(worker_logger, "[WORKER-DESALOJO] Guardando cambios pendientes: %s - Pag %d (Marco %d)", tabla->file_tag_id, i, nro_marco);
+
+            // 1. Enviar petición de escritura al Storage
+            enviar_operacion(fd_conexion_storage, WRITE_BLOCK_STORAGE);
+            enviar_string(fd_conexion_storage, worker_logger, tabla->file_tag_id);
+            enviar_entero(fd_conexion_storage, worker_logger, i); // Nro Bloque Lógico
+            enviar_buffer(fd_conexion_storage, worker_logger, datos_pagina, tam_pagina);
+            enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
+
+            // 2. Esperar confirmación para asegurar persistencia 
+            op_code respuesta = recibir_operacion(fd_conexion_storage);
+            
+            if (respuesta == STORAGE_OK) {
+                tabla->paginas[i].bit_modificado = false; 
+            } else {
+                log_error(worker_logger, "Error crítico al persistir %s Pag %d durante desalojo", tabla->file_tag_id, i);
+            }
+
+        }
+    }
+}
+
+void realizar_flush_completo_memoria() {
+    if (tabla_paginas_global != NULL && !dictionary_is_empty(tabla_paginas_global)) {
+        log_info(worker_logger, "Ejecutando Flush antes del desalojo...");
+        dictionary_iterator(tabla_paginas_global, iterador_guardar_paginas_modificadas);
+        log_info(worker_logger, "Flush  finalizado.");
+    }
+}
