@@ -3,6 +3,7 @@
 
 #include "gestor_master.h"
 #include "gestor_listas.h"
+#include "gestor_aging.h"
 
 
 int obtener_nuevo_id();

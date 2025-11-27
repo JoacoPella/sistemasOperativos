@@ -5,6 +5,7 @@
 #include "gestor_query.h"
 #include "gestor_worker.h"
 #include "gestor_master.h"
+#include "gestor_aging.h"
 #include "planificador.h"
 
 

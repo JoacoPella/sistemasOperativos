@@ -2,30 +2,6 @@
 
 static pthread_t hilo_planificador;
 static bool planificador_activo = true;
-static pthread_t hilo_aging;
-
-void* ciclo_aging(void* arg) {
-    while(planificador_activo) {
-        log_warning(master_logger, "Aging: entrando al sleep por %d segundos...", tiempo_again);
-        sleep(tiempo_again / 1000); 
-        log_warning(master_logger, "Aging: despertando del sleep");
-
-        if (!planificador_activo) break;
-
-        log_info(master_logger, "Iniciando ciclo de Aging...");
-        pthread_mutex_lock(&cola_ready->mutex);
-        for(int i = 0; i < list_size(cola_ready->lista); i++) {
-            query_t* query = list_get(cola_ready->lista, i);
-            pthread_mutex_lock(&query->mutex_interno);
-            if(query->prioridad > 0)
-                query->prioridad--;
-            pthread_mutex_unlock(&query->mutex_interno);
-            log_info(master_logger, "Aging: Query %d -> Nueva Prioridad: %d", query->id, query->prioridad);
-        }
-        pthread_mutex_unlock(&cola_ready->mutex);
-    }
-    return NULL;
-}
 
 void* ciclo_planificador(void* arg) {
     while (planificador_activo) {
@@ -61,6 +37,9 @@ void* ciclo_planificador(void* arg) {
         // 3. Buscar la query READY
         query_t* query = buscar_query_ready();
 
+        // detener aging para la query seleccionada
+        detener_aging_para_query(query);
+
         // 4. Asinacciones
         asignar_worker_a_query(query, worker->id);
         asignar_query_a_worker(worker, query->id);
@@ -75,16 +54,12 @@ void* ciclo_planificador(void* arg) {
 
 void iniciar_planificador() {
     planificador_activo = true;
-    if (strcmp(algoritmo_planificacion, "PRIORIDADES") == 0) 
-        pthread_create(&hilo_aging, NULL, ciclo_aging, NULL);
     pthread_create(&hilo_planificador, NULL, ciclo_planificador, NULL);
     pthread_join(hilo_planificador, NULL);
 }
 
 void detener_planificador() {
     planificador_activo = false;
-    if (strcmp(algoritmo_planificacion, "PRIORIDADES") == 0) 
-           pthread_join(hilo_aging, NULL);
     sem_post(&sem_replanificar);
     pthread_join(hilo_planificador, NULL);
 }

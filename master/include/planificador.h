@@ -4,6 +4,7 @@
 #include "gestor_master.h"
 #include "gestor_query.h"
 #include "gestor_worker.h"
+#include "gestor_aging.h"
 
 void iniciar_planificador();
 void detener_planificador();

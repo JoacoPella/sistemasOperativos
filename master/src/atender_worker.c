@@ -116,6 +116,7 @@ void* atender_worker(void* args) {
                     query->pc = pc;
                     cambiar_estado_query(query, READY);
                     agregar_lista(cola_ready, query);
+                    crear_hilo_aging_para_query(query);
                 }
                 else {
                     log_error(master_logger, "No se encontró la Query id: %d, en Cola EXEC para desalojar", id_query);

@@ -52,6 +52,7 @@ query_t* crear_query(char* path, int prioridad, int fd_query_control) {
     pthread_mutex_init(&nueva_query->mutex_interno, NULL);
     agregar_lista(lista_querys, nueva_query);
     agregar_lista(cola_ready, nueva_query);
+    crear_hilo_aging_para_query(nueva_query);
     sem_post(&sem_replanificar);
     return nueva_query;
 }

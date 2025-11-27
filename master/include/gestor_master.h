@@ -50,6 +50,9 @@ typedef struct {
     estado_query_t estado;
     int id_worker_asignado;
     pthread_mutex_t mutex_interno;
+    // Campos para aging individual
+    pthread_t hilo_aging;
+    bool tiene_aging_activo;
 } query_t;
 
 extern t_lista* lista_querys;
