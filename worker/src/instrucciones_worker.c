@@ -447,10 +447,15 @@ void iterador_guardar_paginas_modificadas(char *key, void *value) {
     }
 }
 
-void realizar_flush_completo_memoria() {
+void realizar_flush_completo_memoria() 
+{
+    pthread_mutex_lock(&mutex_memoria);
+
     if (tabla_paginas_global != NULL && !dictionary_is_empty(tabla_paginas_global)) {
         log_info(worker_logger, "Ejecutando Flush antes del desalojo...");
         dictionary_iterator(tabla_paginas_global, iterador_guardar_paginas_modificadas);
         log_info(worker_logger, "Flush  finalizado.");
     }
+
+    pthread_mutex_unlock(&mutex_memoria);
 }

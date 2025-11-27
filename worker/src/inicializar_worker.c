@@ -33,12 +33,17 @@ void inicializar_worker(char *archivo_config_path)
 
 void inicializar_logs()
 {
-    worker_logger = log_create("worker_logger.log", "worker_logger.log", true, log_level);
+    char nombre_log[64];
+    sprintf(nombre_log, "worker_%s.log", worker_id);
+    worker_logger = log_create(nombre_log, "WORKER", true, log_level);
+
     if (worker_logger == NULL)
     {
-        log_error(worker_logger, "Ocurrió un error con el worker_logger");
+        fprintf(stderr, "No se pudo crear el logger de WORKER\n");
         exit(EXIT_FAILURE);
     }
+
+    log_debug(worker_logger, "WORKER_LOGGER inicializado con ID: %s", worker_id);
 }
 
 void inicializar_configs(char *archivo_config_path)
