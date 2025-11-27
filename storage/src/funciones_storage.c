@@ -778,7 +778,7 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
         char *path_metadata = string_from_format("%s/metadata.config", path_tag);
         char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, nro_bloque_logico);
 
-        // --- OK, ESTO YA LO TENÍAS ---
+
         // Antes de escribir, invalidamos cualquier hash existente para este bloque físico
         invalidar_entrada_hash(nro_bloque_fisico_actual);
 
@@ -839,7 +839,7 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
                         free(bloques_str);
                     }
 
-                    // --- NUEVO: Actualizar el hash para el NUEVO bloque ---
+                    // --- Actualizar el hash para el NUEVO bloque ---
                     actualizar_indice_hash(buffer, nro_bloque_fisico_nuevo);
                 }
                 free(path_bloque_fisico_nuevo);
