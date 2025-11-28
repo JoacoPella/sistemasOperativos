@@ -25,6 +25,6 @@ bool crear_o_actualizar_tabla_paginas(char* file, char* tag, int tamanio);
 int manejar_page_fault(const char* file_tag, int nro_pagina, t_tabla_de_paginas* tabla);
 int ejecutar_algoritmo_reemplazo();
 
-extern pthread_mutex_t mutex_memoria;
+//extern pthread_mutex_t mutex_memoria;
 
 #endif 

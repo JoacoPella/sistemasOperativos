@@ -4,12 +4,12 @@ void *espacio_memoria_principal;
 t_marco *tabla_de_marcos;
 t_dictionary *tabla_paginas_global;
 int puntero_clock = 0;
-pthread_mutex_t mutex_memoria;
+//pthread_mutex_t mutex_memoria;
 
 //---------------------- INICIALIZACION/CREACION MEMORIA INTERNA ----------------------
 void *inicializar_memoria_interna()
 {
-    pthread_mutex_init(&mutex_memoria, NULL);
+    //pthread_mutex_init(&mutex_memoria, NULL);
 
     int cant_marcos = tam_memoria / tam_pagina;
 
@@ -50,14 +50,14 @@ void *inicializar_memoria_interna()
 
 t_tabla_de_paginas *crear_tabla_paginas(char *file, char *tag, int cant_paginas)
 {
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
 
     char *file_tag_id = string_from_format("%s:%s", file, tag);
     // Verificar si ya existe
     if (dictionary_has_key(tabla_paginas_global, file_tag_id))
     {
         log_warning(worker_logger, "[WORKER-MEM] Ya existe el file:tag %s en memoria", file_tag_id);
-        pthread_mutex_unlock(&mutex_memoria);
+        //pthread_mutex_unlock(&mutex_memoria);
         free(file_tag_id);
         return NULL;
     }
@@ -79,7 +79,7 @@ t_tabla_de_paginas *crear_tabla_paginas(char *file, char *tag, int cant_paginas)
 
     dictionary_put(tabla_paginas_global, nueva_tabla->file_tag_id, nueva_tabla);
 
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
 
     log_info(worker_logger, "[WORKER-MEM] Creada tabla de páginas para %s con %d páginas",
              file_tag_id, cant_paginas);
@@ -114,7 +114,7 @@ void destruir_tabla_paginas(t_tabla_de_paginas *tabla)
 // Libera la tabla de páginas de un file:tag específico
 void liberar_tabla_paginas_file_tag(char *file_tag_id)
 {
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
 
     t_tabla_de_paginas *tabla = dictionary_remove(tabla_paginas_global, file_tag_id);
     if (tabla)
@@ -123,7 +123,7 @@ void liberar_tabla_paginas_file_tag(char *file_tag_id)
         log_info(worker_logger, "[WORKER-MEM] Liberada tabla de páginas para %s", file_tag_id);
     }
 
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
 }
 
 void liberar_memoria_interna()
@@ -162,29 +162,29 @@ void aplicar_retardo_memoria()
 
 int buscar_marco_libre()
 {
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
 
     int cant_marcos = tam_memoria / tam_pagina;
     for (int i = 0; i < cant_marcos; i++)
     {
         if (tabla_de_marcos[i].esta_libre)
         {
-            pthread_mutex_unlock(&mutex_memoria);
+            //pthread_mutex_unlock(&mutex_memoria);
             return i;
         }
     }
 
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
     return -1;
 }
 
 void ocupar_marco(int nro_marco, t_tabla_de_paginas *tabla, int nro_pagina, const char *file, const char *tag)
 {
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
     tabla_de_marcos[nro_marco].esta_libre = false;
     tabla_de_marcos[nro_marco].tabla_dueña = (struct t_tabla_de_paginas *)tabla;
     tabla_de_marcos[nro_marco].nro_pagina_dueña = nro_pagina;
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
 
     log_info(worker_logger, "Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s", contexto->query_id, nro_marco, nro_pagina, (char *)file, (char *)tag);
 }
@@ -212,18 +212,18 @@ t_tabla_de_paginas *obtener_tabla_paginas(char *file, char *tag)
 {
     char *file_tag_id = string_from_format("%s:%s", file, tag);
 
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
 
     if (!dictionary_has_key(tabla_paginas_global, file_tag_id))
     {
-        pthread_mutex_unlock(&mutex_memoria);
+        //pthread_mutex_unlock(&mutex_memoria);
         log_error(worker_logger, "[WORKER-MEM] No existe tabla de páginas para %s", file_tag_id);
         free(file_tag_id);
         return NULL;
     }
     t_tabla_de_paginas *tabla = dictionary_get(tabla_paginas_global, file_tag_id);
 
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
 
     free(file_tag_id);
     return tabla;
@@ -367,13 +367,13 @@ int manejar_page_fault(const char *file_tag, int nro_pagina, t_tabla_de_paginas 
     sscanf(file_tag, "%255[^:]:%255s", file, tag);
 
     ocupar_marco(nro_marco, tabla, nro_pagina, file, tag);
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
     tabla->paginas[nro_pagina].bit_presencia = true;
     tabla->paginas[nro_pagina].nro_marco = nro_marco;
     tabla->paginas[nro_pagina].bit_modificado = false;
     tabla->paginas[nro_pagina].bit_uso = true;
     tabla->paginas[nro_pagina].timestamp_ultimo_uso = time(NULL);
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
     
     // Log obligatorio
     log_info(worker_logger, "Query %d: - Memoria Add - File: %s - Tag: %s - Pagina: %d - Marco: %d", contexto->query_id, file, tag, nro_pagina, nro_marco);

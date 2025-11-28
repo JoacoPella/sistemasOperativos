@@ -146,6 +146,7 @@ void iniciar_conexiones_iniciales(char *worker_id)
 }
 
 pthread_t hilo_query_execution;
+bool hay_query_activa = false;
 void* ejecutar_query_thread() {
     run_query_cycle();
     return NULL;
@@ -164,6 +165,14 @@ void esperar_instrucciones_master()
 
         if (operacion == ASIGNAR_QUERY)
         {
+
+            if (hay_query_activa) 
+            {
+                pthread_join(hilo_query_execution, NULL);
+                hay_query_activa = false;
+                log_trace(worker_logger, "Hilo de query anterior finalizado correctamente. Limpiando contexto.");
+            }
+
             current_query_id = recibir_entero(fd_conexion_master, worker_logger);
             char *relative_path = recibir_string(fd_conexion_master, worker_logger);
             pc = recibir_entero(fd_conexion_master, worker_logger);
@@ -185,16 +194,22 @@ void esperar_instrucciones_master()
             inicializar_contexto(current_query_id, pc, instrucciones);
 
             // --- Ejecución de la Query ---
-            pthread_create(&hilo_query_execution, NULL, ejecutar_query_thread, NULL);
-            // pthread_join(hilo_query_execution, NULL);
+            if (pthread_create(&hilo_query_execution, NULL, ejecutar_query_thread, NULL) != 0) {
+                 log_error(worker_logger, "Error al crear hilo de ejecución");
+            } else {
+                 hay_query_activa = true;
+            }
 
             //list_destroy_and_destroy_elements(instrucciones, (void *)free);
             free(full_path);
             free(relative_path);
         }
-        if (operacion == DESALOJAR_QUERY) 
+        else if (operacion == DESALOJAR_QUERY) 
+        {
+            log_info(worker_logger, "Recibida solicitud de DESALOJO desde Master.");
             desalojar_query_en_proceso=true;
-        if (operacion == -1)
+        } 
+        else if (operacion == -1)
         {
             log_info(worker_logger, "Desconexion de Master. Terminando worker.");
             break;
@@ -203,6 +218,11 @@ void esperar_instrucciones_master()
         {
             log_warning(worker_logger, "Operacion desconocida de Master: %d", operacion);
         }
+    }
+
+    if (hay_query_activa) {
+        log_debug(worker_logger, "Esperando finalización de thread activo antes de cerrar...");
+        pthread_join(hilo_query_execution, NULL);
     }
 }
 
