@@ -5,7 +5,7 @@ void manejar_desalojo_query(int fd_master)
 {
     if (contexto != NULL)
     {
-        log_info(worker_logger, "Recibida solicitud de desalojo para Query %d", contexto->query_id);
+       log_info(worker_logger, "## Query %d: Desalojada por pedido del Master", contexto->query_id);
 
         realizar_flush_completo_memoria();
         
@@ -14,7 +14,7 @@ void manejar_desalojo_query(int fd_master)
         enviar_operacion(fd_master, DESALOJO_PC);
         enviar_entero(fd_master, worker_logger, contexto->query_id);
         enviar_entero(fd_master, worker_logger, contexto->pc);
-        log_info(worker_logger, "Query %d marcada para desalojo, PC enviado: %d", contexto->query_id, contexto->pc);
+        log_debug(worker_logger, "Query %d marcada para desalojo, PC enviado: %d", contexto->query_id, contexto->pc);
         desalojar_query_en_proceso = false;
     }
     else

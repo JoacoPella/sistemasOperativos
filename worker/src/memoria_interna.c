@@ -217,7 +217,7 @@ t_tabla_de_paginas *obtener_tabla_paginas(char *file, char *tag)
     if (!dictionary_has_key(tabla_paginas_global, file_tag_id))
     {
         //pthread_mutex_unlock(&mutex_memoria);
-        log_error(worker_logger, "[WORKER-MEM] No existe tabla de páginas para %s", file_tag_id);
+        log_warning(worker_logger, "[WORKER-MEM] No existe tabla de páginas para %s", file_tag_id);
         free(file_tag_id);
         return NULL;
     }
@@ -324,8 +324,8 @@ bool traer_pagina_de_storage(int nro_marco, const char *file_tag, int nro_pagina
     char file[256];
     char tag[256];
     sscanf(file_tag, "%255[^:]:%255s", file, tag);
-    log_debug(worker_logger, "Query %d: - Memoria Miss - File: %s - Tag: %s - Pagina: %d", contexto->query_id, file, tag, nro_pagina);
-    log_info(worker_logger, "Solicitando a Storage página %d de %s para cargar en marco %d", nro_pagina, file_tag, nro_marco);
+    log_info(worker_logger, "Query %d: Memoria Miss File: %s - Tag: %s Pagina: %d", contexto->query_id, file, tag, nro_pagina);
+    log_debug(worker_logger, "Solicitando a Storage página %d de %s para cargar en marco %d", nro_pagina, file_tag, nro_marco);
 
     enviar_operacion(fd_conexion_storage, READ_BLOCK_STORAGE);
     enviar_string(fd_conexion_storage, worker_logger, (char *)file_tag);

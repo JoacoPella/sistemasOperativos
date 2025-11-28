@@ -107,7 +107,7 @@ t_list *cargar_instrucciones(const char *full_path)
     free(linea);
     fclose(file);
     
-    log_info(worker_logger, "Cargadas %d instrucciones desde %s", list_size(lista), full_path);
+    log_debug(worker_logger, "Cargadas %d instrucciones desde %s", list_size(lista), full_path);
     return lista;
 }
 

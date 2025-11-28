@@ -11,14 +11,6 @@ int main(int argc, char** argv) {
     char* archivo_query = argv[2];
     int prioridad = atoi(argv[3]);
 
-    //    char* archivo_config = "query.config";
-    // char* archivo_query = "FIFO_1";
-    // int prioridad = atoi("4");
-
-    // Logeo lo que se manda
-    // fprintf("archivo_config: %s", archivo_config);
-    // fprintf("archivo_query: %s", archivo_query);
-    // fprintf("prioridad: %s", argv[3]);
 
     inicializarQueryControl();
     iniciar_conexion_con_master(archivo_config, archivo_query, prioridad);

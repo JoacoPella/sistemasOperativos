@@ -32,13 +32,13 @@ void inicializar_configs()
 }
 
 void conectar_a_master(char* ip, char* puerto, int* fd_destino) {
-    log_info(query_control_logger, "Conectando Query Control con Master");
+    log_debug(query_control_logger, "Conectando Query Control con Master");
     *fd_destino = crear_conexion(ip, puerto);
     if (*fd_destino == -1) {
         log_error(query_control_logger, "Error conectando con Master (IP: %s, Puerto: %s)", ip, puerto);
         exit(EXIT_FAILURE);
     }
-    log_info(query_control_logger, "Conexión con Master establecida (fd: %d)", *fd_destino);
+    log_info(query_control_logger, "## Conexión al Master exitosa. IP: %s, Puerto: %s", ip, puerto);
 }
 
 void enviar_handshake_query(int socket_fd, char* archivo_config, char* archivo_query, int prioridad) {
@@ -67,10 +67,11 @@ void recibir_handshake(int socket_fd) {
 
 void iniciar_conexion_con_master(char* archivo_config, char* archivo_query, int prioridad) {
     conectar_a_master(ip_master, puerto_master, &fd_conexion_master);
+
+    log_info(query_control_logger, "## Solicitud de ejecución de Query: %s, prioridad: %d", archivo_query, prioridad);
+
     enviar_handshake_query(fd_conexion_master, archivo_config, archivo_query, prioridad);
     recibir_handshake(fd_conexion_master);
-    // Aquí podrías agregar lógica para esperar confirmación o cerrar, pero para checkpoint 1 basta con conexión
-    
 }
 
 void terminar_programa() {
