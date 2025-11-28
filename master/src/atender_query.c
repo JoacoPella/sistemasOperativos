@@ -20,8 +20,9 @@ void* atender_query(void* args) {
                         cambiar_estado_query(query, EXIT);
                         buscar_y_remover_query_por_id(lista_querys,query->id);
 
+                        // Log Obligatorio de Desconexión de Query Control
                         log_info(master_logger, "## Se desconecta un Query Control. Se finaliza la Query %d con prioridad %d. Nivel multiprocesamiento %d",
-                            query->id, query->prioridad, obtener_cantidad_querys());
+                            query->id, query->prioridad, obtener_cantidad_querys()); // Prioridad es un campo de la struct
                     } else {
                         log_warning(master_logger, "No se encontró la Query %d en READY al desconectarse el Query Control", query->id);
                     }
@@ -32,6 +33,9 @@ void* atender_query(void* args) {
                     worker_t* worker = buscar_worker_por_id(query->id_worker_asignado);
                     if (worker) {
                         // TODO: notificar al worker
+                        // Log Obligatorio de Desalojo por Desconexión
+                        log_info(master_logger, "## Se desaloja la Query %d del Worker %d", query->id, worker->id);
+                        
                         enviar_operacion(worker->fd, QUERY_DOWN);
                         enviar_entero(worker->fd, master_logger, query->id);
                     } else {

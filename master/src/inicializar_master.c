@@ -83,8 +83,9 @@ void* atender_conexiones_master()
                         // Crear y almacenar la query real
                         query_t* nueva_query = crear_query(query_path, priority, fd_cliente);
                         log_info(master_logger, "Query creada y almacenada con ID interno %d", nueva_query->id);
-
-                        log_info(master_logger, "Conexión de Query Control aceptada - ID: %i, Path: %s, Prioridad: %d (fd: %d)", nueva_query->id, query_path, priority, fd_cliente);
+                        
+                        // Log Obligatorio de Conexión de Query Control
+                        log_info(master_logger, "## Se conecta un Query Control para ejecutar la Query %s con prioridad %d Id asignado: %d. Nivel multiprocesamiento %d", query_path, priority, nueva_query->id, cant_querys);
                         enviar_operacion(fd_cliente, respuestaOk);
 
                         // Crear hilo para atender al Worker

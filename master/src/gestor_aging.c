@@ -20,9 +20,12 @@ static void* ciclo_aging_individual(void* arg) {
         
         // Hacer aging solo si sigue en READY
         if(query->estado == READY && query->prioridad > 0) {
+            int prioridad_anterior = query->prioridad; // Se necesita guardar la prioridad anterior
             query->prioridad--;
-            log_debug(master_logger, "Aging individual: Query %d -> Nueva Prioridad: %d", 
-                    query_id, query->prioridad);
+
+            // Log Obligatorio de Cambio de Prioridad
+            log_info(master_logger, "##%d Cambio de prioridad: %d %d", 
+                query_id, prioridad_anterior, query->prioridad);
         } else if(query->estado != READY) {
             // La query cambió de estado, terminar
             query->tiene_aging_activo = false;

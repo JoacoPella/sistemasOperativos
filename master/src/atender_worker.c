@@ -59,6 +59,7 @@ void* atender_worker(void* args) {
                     // Remover la query de la lista global para actualizar el grado de multiprocesamiento
                     buscar_y_remover_query_por_id(lista_querys, id_query);
 
+                    // Log Obligatorio de Desconexión de Query Control
                     log_info(master_logger, "## Se desconecta un Query Control. Se finaliza la Query %d con prioridad %d. Nivel multiprocesamiento %d",
                         query->id, query->prioridad, obtener_cantidad_querys());
 
@@ -107,7 +108,7 @@ void* atender_worker(void* args) {
             }
             // atender desalojo de Query Control Exitoso
             case DESALOJO_PC: {
-                log_debug(master_logger, "## Se recibio DESALOJO_PC de la Query %d en el Worker %d al Query Control ", id_query, worker->id);
+                //log_debug(master_logger, "## Se recibio DESALOJO_PC de la Query %d en el Worker %d al Query Control ", id_query, worker->id);
                 id_query = recibir_entero(fd_worker, master_logger);
                 pc = recibir_entero(fd_worker, master_logger);
                 // sacar la query de exec
@@ -123,6 +124,8 @@ void* atender_worker(void* args) {
                 }
 
                 liberar_worker(worker);
+                log_info(master_logger, "## Se desaloja la Query %d (%d) y comienza a ejecutar la Query %d (%d) en el Worker %d",
+                    a_desalojar->id, a_desalojar->prioridad, query->id, query->prioridad, worker->id);
                 sem_post(&sem_replanificar);
                 log_debug(master_logger, "replanifica por desalo");
                 

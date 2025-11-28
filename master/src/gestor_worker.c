@@ -21,6 +21,8 @@ worker_t* crear_worker(int id, int fd) {
     pthread_mutex_init(&worker->mutex, NULL);
     agregar_worker(worker);
     sem_post(&sem_replanificar);
+    // Log Obligatorio de Conexión de Worker
+    log_info(master_logger, "## Se conecta el Worker %d Cantidad total de Workers: %d", id, obtener_cantidad_workers());
     return worker;
 }
 
