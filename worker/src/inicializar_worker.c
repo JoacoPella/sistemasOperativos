@@ -116,10 +116,10 @@ void recibir_handshake(int socket_fd, char *modulo)
             fs_size = recibir_entero(socket_fd, worker_logger);
             tam_pagina = recibir_entero(socket_fd, worker_logger);
             log_info(worker_logger, "Handshake con Storage completado - FS Size: %d, Tamaño de página: %d", fs_size, tam_pagina);
-
         }
-        else log_info(worker_logger, "Handshake con %s completado", modulo);
-    }    
+        else
+            log_info(worker_logger, "Handshake con %s completado", modulo);
+    }
     else
     {
         log_error(worker_logger, "Handshake rechazado por %s", modulo);
@@ -147,7 +147,8 @@ void iniciar_conexiones_iniciales(char *worker_id)
 
 pthread_t hilo_query_execution;
 bool hay_query_activa = false;
-void* ejecutar_query_thread() {
+void *ejecutar_query_thread()
+{
     run_query_cycle();
     return NULL;
 }
@@ -166,7 +167,7 @@ void esperar_instrucciones_master()
         if (operacion == ASIGNAR_QUERY)
         {
 
-            if (hay_query_activa) 
+            if (hay_query_activa)
             {
                 pthread_join(hilo_query_execution, NULL);
                 hay_query_activa = false;
@@ -194,21 +195,39 @@ void esperar_instrucciones_master()
             inicializar_contexto(current_query_id, pc, instrucciones);
 
             // --- Ejecución de la Query ---
-            if (pthread_create(&hilo_query_execution, NULL, ejecutar_query_thread, NULL) != 0) {
-                 log_error(worker_logger, "Error al crear hilo de ejecución");
-            } else {
-                 hay_query_activa = true;
+            if (pthread_create(&hilo_query_execution, NULL, ejecutar_query_thread, NULL) != 0)
+            {
+                log_error(worker_logger, "Error al crear hilo de ejecución");
+            }
+            else
+            {
+                hay_query_activa = true;
             }
 
-            //list_destroy_and_destroy_elements(instrucciones, (void *)free);
+            // list_destroy_and_destroy_elements(instrucciones, (void *)free);
             free(full_path);
             free(relative_path);
         }
-        else if (operacion == DESALOJAR_QUERY) 
+        else if (operacion == DESALOJAR_QUERY)
         {
             log_info(worker_logger, "Recibida solicitud de DESALOJO desde Master.");
-            desalojar_query_en_proceso=true;
-        } 
+            desalojar_query_en_proceso = true;
+            query_cancelada = false;
+        }
+        else if (operacion == QUERY_DOWN)
+        {
+            // IMPORTANTE: Leer el ID que manda el Master aunque no lo usemos, 
+            // para limpiar el buffer del socke
+            int id_a_cancelar = recibir_entero(fd_conexion_master, worker_logger);
+
+            log_info(worker_logger, "Recibida solicitud de CANCELACIÓN (QUERY_DOWN).");
+
+            // Levantamos ambas banderas:
+            // 1. desalojar_query_en_proceso -> para que el while de 'query_interpreter' corte.
+            // 2. query_cancelada -> para que 'controlador_query' sepa que no debe guardar contexto.
+            desalojar_query_en_proceso = true;
+            query_cancelada = true;
+        }
         else if (operacion == -1)
         {
             log_info(worker_logger, "Desconexion de Master. Terminando worker.");
@@ -220,7 +239,8 @@ void esperar_instrucciones_master()
         }
     }
 
-    if (hay_query_activa) {
+    if (hay_query_activa)
+    {
         log_debug(worker_logger, "Esperando finalización de thread activo antes de cerrar...");
         pthread_join(hilo_query_execution, NULL);
     }

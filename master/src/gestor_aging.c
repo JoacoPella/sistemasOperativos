@@ -26,6 +26,10 @@ static void* ciclo_aging_individual(void* arg) {
             // Log Obligatorio de Cambio de Prioridad
             log_info(master_logger, "##%d Cambio de prioridad: %d %d", 
                 query_id, prioridad_anterior, query->prioridad);
+
+            //=========================
+            sem_post(&sem_replanificar);
+            //=======================
         } else if(query->estado != READY) {
             // La query cambió de estado, terminar
             query->tiene_aging_activo = false;
