@@ -5,13 +5,32 @@ void inicializarQueryControl()
     inicializar_configs();
     inicializar_logs();
 }
-
 void inicializar_logs()
 {
-    query_control_logger = log_create("query_control_logger.log", "query_control_logger.log", true, log_level);
+    // 1. Obtener la marca de tiempo
+    time_t t = time(NULL);
+    struct tm *tm = localtime(&t);
+    
+    // 2. Formatear la marca de tiempo como parte del nombre del archivo
+    // Formato de ejemplo: "YYYYMMDD_HHMMSS"
+    char timestamp[16]; 
+    strftime(timestamp, sizeof(timestamp), "%H%M%S", tm);
+    
+    // 3. Construir el nombre de archivo final
+    char filename[100];
+    strcpy(filename, "query_control_");
+    strcat(filename, timestamp);
+    strcat(filename, ".log"); // Resultado: "query_control_20251128_212512.log"
+    
+    // 4. Crear el logger con el nombre de archivo dinámico
+    query_control_logger = log_create(filename, "QUERY_CONTROL", true, log_level);
+    
+    // 5. Verificar la inicialización
     if (query_control_logger == NULL)
     {
-        log_error(query_control_logger, "Ocurrió un error con el query_control_logger");
+        // Nota: En este punto, log_error no funcionará si la creación falló.
+        // Lo mejor es imprimir a stderr o usar printf.
+        fprintf(stderr, "Ocurrió un error al intentar crear el archivo de logs: %s\n", filename);
         exit(EXIT_FAILURE);
     }
 }
