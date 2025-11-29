@@ -57,8 +57,31 @@ TEST_OBJS = $(filter-out $(TEST_EXCLUDE), $(TESTS_C)) $(patsubst src/%.c,obj/%.o
 # Set test binary targets
 TEST = bin/$(NAME)_tests
 
+################################################################################
+# CONFIGURATION MANAGEMENT (ADDED BLOCK)
+################################################################################
+
+# Get the current absolute path and append the required suffix.
+CURRENT_DIR_PATH := $(shell pwd)
+PATH_SCRIPTS_VALUE = $(CURRENT_DIR_PATH)/master-of-files-pruebas
+
+# Find all .config files in the current directory (max depth 1)
+CONFIG_FILES := $(shell find . -maxdepth 1 -iname "*.config")
+
+.PHONY: set_config_paths
+set_config_paths:
+	@echo "⚙️ Configurando PATH_SCRIPTS en archivos .config..."
+	@for file in $(CONFIG_FILES); do \
+		echo "  -> Procesando $$file"; \
+		if grep -q "^PATH_SCRIPTS=" $$file; then \
+			sed -i 's#^PATH_SCRIPTS=.*#PATH_SCRIPTS=$(PATH_SCRIPTS_VALUE)#' $$file; \
+		else \
+			echo "PATH_SCRIPTS=$(PATH_SCRIPTS_VALUE)" >> $$file; \
+		fi; \
+	done
+
 .PHONY: all
-all: debug
+all: set_config_paths debug
 
 .PHONY: debug
 debug: CFLAGS = $(CDEBUG)
@@ -66,7 +89,7 @@ debug: $(OUT)
 
 .PHONY: release
 release: CFLAGS = $(CRELEASE)
-release: $(OUT)
+release: set_config_paths $(OUT)
 
 .PHONY: test
 test: CFLAGS = $(CDEBUG)
