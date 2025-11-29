@@ -2,15 +2,15 @@
 
 int main(int argc, char **argv)
 {
-    /*
+
     if (argc < 2)
     {
         fprintf(stderr, "Uso: ./storage [archivo_config]\n");
         return EXIT_FAILURE;
     }
-    */
 
-    char* archivo_config = "storage.config";
+
+    char* archivo_config = strdup(argv[1]);
 
     inicializar_storage(archivo_config);
 
