@@ -158,6 +158,12 @@ void esperar_instrucciones_master()
     while (1)
     {
         op_code operacion = recibir_operacion(fd_conexion_master);
+        if (operacion <= 0) 
+        {
+            log_error(worker_logger, "Desconexion o error con Master. Terminando worker.");
+            break;
+        }
+
         switch (operacion)
         {
         case ASIGNAR_QUERY:
@@ -194,18 +200,14 @@ void esperar_instrucciones_master()
             
         case DESALOJAR_QUERY:
                 int id_a_desalojar = recibir_entero(fd_conexion_master, worker_logger);
-                log_info(worker_logger, "Recibida solicitud de DESALOJO desde Master.");
+                log_info(worker_logger, "Recibida solicitud de DESALOJO desde Master para query %i.", id_a_desalojar);
                 if (contexto) contexto->interrupcion = DESALOJO;
                 break;
 
         case QUERY_DOWN:
             int id_a_cancelar = recibir_entero(fd_conexion_master, worker_logger);
-            log_info(worker_logger, "Recibida solicitud de CANCELACIÓN (QUERY_DOWN).");
+            log_info(worker_logger, "Recibida solicitud de CANCELACIÓN (QUERY_DOWN) para query %i.", id_a_cancelar);
             if (contexto) contexto->interrupcion = CANCELACION;   
-            break;
-
-        case -1:
-            log_info(worker_logger, "Desconexion de Master. Terminando worker.");
             break;
         default:
             log_warning(worker_logger, "Operacion desconocida de Master: %d", operacion);
