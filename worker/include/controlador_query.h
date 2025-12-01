@@ -9,6 +9,6 @@
 //===========================
 //==== HEADERS FUNCIONES ====
 //===========================
-void manejar_desalojo_query(int fd_master);
+void manejar_interrupcion_query(int fd_master);
 
 #endif

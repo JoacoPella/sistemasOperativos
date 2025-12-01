@@ -5,12 +5,10 @@ void run_query_cycle()
 {
     t_opcode opcode = INVALID; 
 
-
     while (contexto->pc < list_size(contexto->instrucciones) && !contexto->interrupcion)
     {
         char *linea = list_get(contexto->instrucciones, contexto->pc);
 
-        // --- Log FETCH (cumple con el enunciado) ---
         char *linea_para_log = strdup(linea);
         char *opcode_str_log = strtok(linea_para_log, " ");
         log_info(worker_logger, "## Query %d: FETCH Program Counter: %d %s", contexto->query_id, contexto->pc, opcode_str_log);
@@ -29,9 +27,8 @@ void run_query_cycle()
 
         bool exito = ejecutar_instruccion(opcode, params, param_count);
         liberar_params(params, param_count); // Liberar params después de usar
-        if (!exito) {
-            break;
-        }
+        
+        if (!exito || opcode == END_OP) break;
         
         // --- Instrucción Realizada ---
         linea_para_log = strdup(linea);
@@ -39,34 +36,19 @@ void run_query_cycle()
         log_info(worker_logger, "## Query %d: Instrucción realizada: %s", contexto->query_id, opcode_str_log);
         free(linea_para_log);
 
-
-        // Si la instrucción fue END, terminamos el ciclo
-        if (opcode == END_OP) {
-            log_info(worker_logger, "Query %d: Instrucción END ejecutada, finalizando ejecución.", contexto->query_id);
-            break;
-        }
-
         contexto->pc++;
 
-        if (desalojar_query_en_proceso) {
-            log_info(worker_logger, "Query %d: Desalojo solicitado durante ejecución.", contexto->query_id);
-            manejar_desalojo_query(fd_conexion_master);
-            break;
+        if (contexto->interrupcion != NINGUNA_INTERRUPCION) {
+            manejar_interrupcion_query(fd_conexion_master);
+            return;
         }
     }
+    if (contexto->pc >= list_size(contexto->instrucciones) || (opcode == END_OP))
+        notificar_master_fin_query(contexto->query_id, NULL); 
 
-    // if (contexto->interrupcion) {
-    //     log_info(worker_logger, "Query %d: Ejecución interrumpida por desalojo.", contexto->query_id);
-    //     // Cuando hay desalojo, no se notifica el fin, se espera a ser reanudada.
-    // } else {
-
-        if (contexto->pc >= list_size(contexto->instrucciones) || (opcode == END_OP)) {
-            notificar_master_fin_query(contexto->query_id, NULL); // NULL significa finalización correcta
-        }
-
-    // }
+    // Resetear contexto global
+    liberar_contexto();
 }
-
 
 //====================================
 //======= FUNCIONES AUXILIARES =======
@@ -214,13 +196,15 @@ void notificar_master_fin_query(int query_id, const char* motivo_error_str)
 
 void liberar_contexto()
 {
-    if (contexto != NULL)
-    {
-        if (contexto->instrucciones != NULL)
-        {
-            list_destroy_and_destroy_elements(contexto->instrucciones, free);
-        }
-        free(contexto);
-        contexto = NULL;
-    }
+    if (contexto == NULL) return;
+    
+    // 1. Limpiar y liberar la lista de instrucciones
+    if (contexto->instrucciones != NULL) 
+        list_destroy_and_destroy_elements(contexto->instrucciones, free);
+    
+    // 2. Liberar la estructura principal (t_query_context)
+    free(contexto);
+    
+    // 3. Poner el puntero global a NULL para evitar punteros colgantes
+    contexto = NULL;
 }

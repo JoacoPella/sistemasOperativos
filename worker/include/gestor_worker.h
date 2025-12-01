@@ -41,9 +41,16 @@ extern bool query_cancelada;
 typedef struct {
     int query_id;
     int pc;
-    bool interrupcion; 
+    t_tipo_interrupcion interrupcion; 
     t_list* instrucciones;
 } t_query_context;
+
+typedef enum {
+    NINGUNA_INTERRUPCION,
+    DESALOJO,
+    CANCELACION
+} t_tipo_interrupcion;
+
 
 extern t_query_context* contexto;
 
