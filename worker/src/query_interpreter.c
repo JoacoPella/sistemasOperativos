@@ -207,4 +207,6 @@ void liberar_contexto()
     
     // 3. Poner el puntero global a NULL para evitar punteros colgantes
     contexto = NULL;
+
+    log_debug(worker_logger,"contexto = NULL;");
 }

@@ -158,11 +158,6 @@ void esperar_instrucciones_master()
     while (1)
     {
         op_code operacion = recibir_operacion(fd_conexion_master);
-        if (operacion <= 0) 
-        {
-            log_error(worker_logger, "Desconexion o error con Master. Terminando worker.");
-            break;
-        }
 
         switch (operacion)
         {
@@ -211,6 +206,7 @@ void esperar_instrucciones_master()
             break;
         default:
             log_warning(worker_logger, "Operacion desconocida de Master: %d", operacion);
+            return;
             break;
         }
     }

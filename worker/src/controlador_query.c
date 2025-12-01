@@ -5,19 +5,26 @@
 
 void manejar_interrupcion_query(int fd_master)
 {
+    int queryId;
+    int queryPc;
     if (contexto->interrupcion == CANCELACION)
     {
-        log_info(worker_logger, "## Query %d: Finalizada por pedido del Master (QUERY_DOWN)", contexto->query_id);
+        queryId=contexto->query_id;
+        log_info(worker_logger, "## Query %d: Finalizada por pedido del Master (QUERY_DOWN)", queryId);
+        liberar_contexto();
         enviar_operacion(fd_master, QUERY_DOWN);
-        enviar_entero(fd_master, worker_logger, contexto->query_id);
+        enviar_entero(fd_master, worker_logger, queryId);
     }
     if (contexto->interrupcion == DESALOJO)
     {
-        log_info(worker_logger, "## Query %d: Desalojada por pedido del Master", contexto->query_id);
+        queryId=contexto->query_id;
+        queryPc=contexto->pc;
+        log_info(worker_logger, "## Query %d: Desalojada por pedido del Master", queryId);
         realizar_flush_completo_memoria();
+        liberar_contexto();
         enviar_operacion(fd_master, DESALOJO_PC);
-        enviar_entero(fd_master, worker_logger, contexto->query_id);
-        enviar_entero(fd_master, worker_logger, contexto->pc);
+        enviar_entero(fd_master, worker_logger, queryId);
+        enviar_entero(fd_master, worker_logger, queryPc);
     }
     else
         log_info(worker_logger, "La query ya no tiene contexto activo para desalojar.");

@@ -125,7 +125,7 @@ void enviar_senal_desalojo(int id_worker, int id_query) {
     worker_t* worker = buscar_worker_por_id(id_worker);
     if (worker) {
         enviar_operacion(worker->fd, DESALOJAR_QUERY);
-        // enviar_entero(worker->fd,master_logger, id_query);
+        enviar_entero(worker->fd,master_logger, id_query);
         log_info(master_logger, "Señal de desalojo enviada al Worker %d", worker->id);
     } else {
         log_warning(master_logger, "No se encontró el Worker %d para enviar señal de desalojo", id_worker);

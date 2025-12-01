@@ -124,7 +124,7 @@ void* atender_worker(void* args) {
                 }
 
                 liberar_worker(worker);
-                log_info(master_logger, "## Se desaloja la Query %d (%d) del Worker %d Motivo: <DESCONEXION / PRIORIDAD>", query->id, query->prioridad, worker->id);
+                log_info(master_logger, "## Se desaloja la Query %d (%d) del Worker %d Motivo: PRIORIDAD", query->id, query->prioridad, worker->id);
                 sem_post(&sem_replanificar);
                 log_debug(master_logger, "replanifica por desalo");
                 
