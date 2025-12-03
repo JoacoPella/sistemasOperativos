@@ -24,11 +24,14 @@ int current_query_id;
 t_query_context *contexto;
 int tam_pagina;
 int fs_size;
+sem_t sem_procesamiento;
 
 void inicializar_worker(char *archivo_config_path)
 {
     inicializar_logs();
     inicializar_configs(archivo_config_path);
+
+    sem_init(&sem_procesamiento, 0, 1);
 }
 
 void inicializar_logs()
@@ -146,10 +149,11 @@ void iniciar_conexiones_iniciales(char *worker_id)
 }
 
 pthread_t hilo_query_execution;
-bool hay_query_activa = false;
 void *ejecutar_query_thread()
 {
     run_query_cycle();
+
+    sem_post(&sem_procesamiento);
     return NULL;
 }
 
@@ -162,65 +166,58 @@ void esperar_instrucciones_master()
         switch (operacion)
         {
         case ASIGNAR_QUERY:
-        
-            // --- INICIO CAMBIO ---
-            // Si el master nos manda una query, es porque la anterior terminó logicamente.
-            // Si nuestro hilo sigue vivo limpiando memoria, lo esperamos.
-            if (hay_query_activa) {
-                log_warning(worker_logger, "El Master asignó una nueva query mientras el hilo anterior finalizaba limpieza. Esperando join...");
-                pthread_join(hilo_query_execution, NULL);
-                hay_query_activa = false;
-                log_info(worker_logger, "Hilo anterior finalizado y unido correctamente.");
-            }
+                // NUEVO: Esperamos a que el slot esté libre.
+                // Si el hilo anterior está terminando, esto se bloqueará unos milisegundos 
+                // hasta que haga el sem_post, evitando el error de concurrencia.
+                sem_wait(&sem_procesamiento);
 
-            // Eliminamos la validación de error de contexto != NULL porque el join ya garantiza limpieza
-            /*
-            if (contexto != NULL)
-            {
-                log_error(worker_logger, "Error: Se recibió una nueva asignación de query mientras otra estaba en proceso.");
-                notificar_master_fin_query(current_query_id, "ERROR: YA HAY UNA QUERY EN PROCESO");
-                free(relative_path);
-                continue;
-            }
-            */
+                current_query_id = recibir_entero(fd_conexion_master, worker_logger);
+                char *relative_path = recibir_string(fd_conexion_master, worker_logger);
+                pc = recibir_entero(fd_conexion_master, worker_logger);
 
-             current_query_id = recibir_entero(fd_conexion_master, worker_logger);
-            char *relative_path = recibir_string(fd_conexion_master, worker_logger);
-            pc = recibir_entero(fd_conexion_master, worker_logger);
+                /*
+                if (contexto != NULL) {
+                    log_error(worker_logger, "Error: Se recibió una nueva asignación de query mientras otra estaba en proceso.");
+                    notificar_master_fin_query(current_query_id, "ERROR: YA HAY UNA QUERY EN PROCESO");
+                    free(relative_path);
+                    continue;
+                }
+                */
 
-            // --- Preparación de la Query ---
-            char *full_path = string_new();
-            string_append_with_format(&full_path, "%s/%s", path_query, relative_path);
-            log_info(worker_logger, "## Query %d: Se recibe la Query. El path de operaciones es: %s", current_query_id, full_path);
-            instrucciones = cargar_instrucciones(full_path);
-            if (instrucciones == NULL || list_is_empty(instrucciones))
-            {
-                log_error(worker_logger, "Error cargando instrucciones");
-                notificar_master_fin_query(current_query_id, "ERROR CARGA INSTRUCCIONES");
+                // --- Preparación de la Query ---
+                char *full_path = string_new();
+                string_append_with_format(&full_path, "%s/%s", path_query, relative_path);
+                log_info(worker_logger, "## Query %d: Se recibe la Query. El path de operaciones es: %s", current_query_id, full_path);
+                instrucciones = cargar_instrucciones(full_path);
+                if (instrucciones == NULL || list_is_empty(instrucciones)) {
+                    log_error(worker_logger, "Error cargando instrucciones");
+                    notificar_master_fin_query(current_query_id, "ERROR CARGA INSTRUCCIONES");
+                    free(full_path);
+                    free(relative_path);
+
+                    sem_post(&sem_procesamiento);
+                    continue;
+                }
+                inicializar_contexto(current_query_id, pc, instrucciones);
+
+                // --- Ejecución de la Query ---
+                pthread_create(&hilo_query_execution, NULL, ejecutar_query_thread, NULL);
+                pthread_detach(hilo_query_execution);
+
                 free(full_path);
                 free(relative_path);
-                continue;
-            }
-            inicializar_contexto(current_query_id, pc, instrucciones);
-
-            // --- Ejecución de la Query ---
-            pthread_create(&hilo_query_execution, NULL, ejecutar_query_thread, NULL);
-            free(full_path);
-            free(relative_path);
-            break;
-
+                break;
+            
         case DESALOJAR_QUERY:
-            int id_a_desalojar = recibir_entero(fd_conexion_master, worker_logger);
-            log_info(worker_logger, "Recibida solicitud de DESALOJO desde Master para query %i.", id_a_desalojar);
-            if (contexto)
-                contexto->interrupcion = DESALOJO;
-            break;
+                int id_a_desalojar = recibir_entero(fd_conexion_master, worker_logger);
+                log_info(worker_logger, "Recibida solicitud de DESALOJO desde Master para query %i.", id_a_desalojar);
+                if (contexto) contexto->interrupcion = DESALOJO;
+                break;
 
         case QUERY_DOWN:
             int id_a_cancelar = recibir_entero(fd_conexion_master, worker_logger);
             log_info(worker_logger, "Recibida solicitud de CANCELACIÓN (QUERY_DOWN) para query %i.", id_a_cancelar);
-            if (contexto)
-                contexto->interrupcion = CANCELACION;
+            if (contexto) contexto->interrupcion = CANCELACION;   
             break;
         default:
             log_warning(worker_logger, "Operacion desconocida de Master: %d", operacion);
@@ -235,7 +232,7 @@ void inicializar_contexto(int query_id, int initial_pc, t_list *instrucciones_ca
     // Si ya existía un contexto de una query anterior, lo liberamos
     if (contexto != NULL)
         liberar_contexto();
-
+    
     contexto = malloc(sizeof(t_query_context));
     contexto->query_id = query_id;
     contexto->pc = initial_pc;

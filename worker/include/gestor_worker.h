@@ -35,6 +35,8 @@ extern int fs_size;
 extern bool desalojar_query_en_proceso;
 extern bool query_cancelada;
 
+extern sem_t sem_procesamiento;
+
 //=================
 //== ESTRUCTURAS ==
 //=================
