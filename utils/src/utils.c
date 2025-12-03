@@ -140,7 +140,7 @@ int recibir_operacion(int socket_cliente)
 }
 
 void enviar_operacion(int socket_fd, int cod_op) {
-    ssize_t bytes = send(socket_fd, &cod_op, sizeof(int), 0);
+    ssize_t bytes = send(socket_fd, &cod_op, sizeof(int), MSG_NOSIGNAL);
     if (bytes <= 0) {
         perror("Error al enviar código de operación");
     }
@@ -157,7 +157,7 @@ int recibir_entero(int socket_fd, t_log* logger) {
 }
 
 void enviar_entero(int socket_fd, t_log* logger, int valor) {
-    ssize_t bytes = send(socket_fd, &valor, sizeof(int), 0);
+    ssize_t bytes = send(socket_fd, &valor, sizeof(int), MSG_NOSIGNAL);
     if (bytes <= 0) {
         log_error(logger, "Error al enviar entero");
     }
@@ -195,13 +195,13 @@ void enviar_string(int socket_fd, t_log* logger, char* string) {
     ssize_t bytes;
     int32_t longitud = strlen(string) + 1;
 
-    bytes = send(socket_fd, &longitud, sizeof(int32_t), 0);
+    bytes = send(socket_fd, &longitud, sizeof(int32_t), MSG_NOSIGNAL);
     if (bytes <= 0) {
         log_error(logger, "Error enviando longitud del string");
         return;
     }
 
-    bytes = send(socket_fd, string, longitud, 0);
+    bytes = send(socket_fd, string, longitud, MSG_NOSIGNAL);
     if (bytes <= 0) {
         log_error(logger, "Error enviando string");
         return;
@@ -221,7 +221,7 @@ void protocolo_handshake_servidor(int socket) {
     switch (handshake)
     {
     case HANDSHAKE:
-        send(socket, &resultOK, sizeof(int32_t), 0);
+        send(socket, &resultOK, sizeof(int32_t), MSG_NOSIGNAL);
         printf("Handshake sin argumento entro al case correcto\n");
         break;
         
@@ -252,7 +252,7 @@ void protocolo_handshake_servidor(int socket) {
     //     break;
 
     default:
-        send(socket, &resultError, sizeof(int32_t), 0);
+        send(socket, &resultError, sizeof(int32_t), MSG_NOSIGNAL);
         // liberar_recursos();
         break;
     }
@@ -271,7 +271,7 @@ void* recibir_buffer(int socket_fd, t_log* logger, int size) {
 }
 
 void enviar_buffer(int socket_fd, t_log* logger, void* buffer, int size) {
-    if (send(socket_fd, buffer, size, 0) != size) {
+    if (send(socket_fd, buffer, size, MSG_NOSIGNAL) != size) {
         log_error(logger, "Error enviando buffer. Se intentaron enviar %d bytes.", size);
     }
 }

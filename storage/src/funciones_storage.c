@@ -590,6 +590,7 @@ op_code truncate_file(const char *file_name, const char *tag_name, int nuevo_tam
     if (string_equals_ignore_case(estado, "COMMITED"))
     {
         resultado = STORAGE_ERROR_ESCRITURA_NO_PERMITIDA;
+        log_debug(storage_logger, "##%d - truncate_file: escritura no permitida, ESTADO=COMMITED en %s:%s", query_id, file_name, tag_name);
     }
 
     int tamanio_actual = config_get_int_value(config_metadata, "TAMAÑO");
@@ -678,6 +679,8 @@ static int buscar_bloque_libre(int query_id)
     int cantidad_bloques = fs_size / block_size;
     int bloque_encontrado = -1;
 
+    log_trace(storage_logger, "%d - buscar_bloque_libre: comenzando búsqueda entre %d bloques (block_size=%d, fs_size=%d).", query_id, cantidad_bloques, block_size, fs_size);
+
     for (int i = 0; i < cantidad_bloques; i++)
     {
         if (!bitarray_test_bit(g_bitmap, i))
@@ -700,9 +703,13 @@ static int validar_acceso_a_bloque(const char *file_name, const char *tag_name, 
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
     int nro_bloque_fisico = -1;
 
+    log_trace(storage_logger, "##%d - validar_acceso_a_bloque: %s:%s bloque_logico=%d es_escritura=%s", query_id, file_name, tag_name, nro_bloque_logico, es_escritura ? "TRUE" : "FALSE");
+
     t_config *config_metadata = config_create(path_metadata);
     if (config_metadata == NULL)
     {
+        log_trace(storage_logger, "##%d - validar_acceso_a_bloque: metadata no existe para %s:%s", query_id, file_name, tag_name);
+
         *resultado = STORAGE_ERROR_FILE_INEXISTENTE;
     }
     else
@@ -713,16 +720,22 @@ static int validar_acceso_a_bloque(const char *file_name, const char *tag_name, 
 
         if (es_escritura && string_equals_ignore_case(estado, "COMMITED"))
         {
+            log_trace(storage_logger, "##%d - validar_acceso_a_bloque: escritura denegada por ESTADO=COMMITED en %s:%s", query_id, file_name, tag_name);
+
             *resultado = STORAGE_ERROR_ESCRITURA_NO_PERMITIDA;
         }
         else if (nro_bloque_logico >= bloques_totales)
         {
+            log_trace(storage_logger, "##%d - validar_acceso_a_bloque: acceso fuera de límite (bloque_logico=%d >= bloques_totales=%d) para %s:%s", query_id, nro_bloque_logico, bloques_totales, file_name, tag_name);
+
             *resultado = es_escritura ? STORAGE_ERROR_ESCRITURA_FUERA_LIMITE : STORAGE_ERROR_LECTURA_FUERA_LIMITE;
         }
         else
         {
             char **array_bloques = config_get_array_value(config_metadata, "BLOCKS");
             nro_bloque_fisico = atoi(array_bloques[nro_bloque_logico]);
+            log_trace(storage_logger, "##%d - validar_acceso_a_bloque: %s:%s bloque_logico=%d -> bloque_fisico=%d", query_id, file_name, tag_name, nro_bloque_logico, nro_bloque_fisico);
+
             string_array_destroy(array_bloques);
             *resultado = STORAGE_OK;
         }
@@ -770,24 +783,34 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
     op_code resultado;
     pthread_mutex_lock(&g_mutex_fs);
 
+    log_trace(storage_logger, "##%d - write_block: inicio %s:%s bloque_logico=%d", query_id, file_name, tag_name, nro_bloque_logico);
+
     int nro_bloque_fisico_actual = validar_acceso_a_bloque(file_name, tag_name, nro_bloque_logico, true, &resultado, query_id);
 
     if (resultado == STORAGE_OK)
     {
+        log_trace(storage_logger, "##%d - write_block: acceso validado, bloque_fisico_actual=%d", query_id, nro_bloque_fisico_actual);
+
         char *path_tag = string_from_format("%s/files/%s/%s", punto_montaje, file_name, tag_name);
         char *path_metadata = string_from_format("%s/metadata.config", path_tag);
         char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, nro_bloque_logico);
 
 
         // Antes de escribir, invalidamos cualquier hash existente para este bloque físico
+        log_trace(storage_logger, "##%d - write_block: invalidando hash previo del bloque fisico %d", query_id, nro_bloque_fisico_actual);
         invalidar_entrada_hash(nro_bloque_fisico_actual);
+        log_trace(storage_logger, "##%d - write_block: hash invalidado (si existía) para bloque %d", query_id, nro_bloque_fisico_actual);
 
         // Chequeo de Copy-on-Write (CoW)
         if (contar_referencias_a_bloque_fisico(nro_bloque_fisico_actual) > 0)
         {
+            log_trace(storage_logger, "##%d - write_block: CoW requerido (referencias > 0) para bloque fisico %d", query_id, nro_bloque_fisico_actual);
+
             int nro_bloque_fisico_nuevo = buscar_bloque_libre(query_id);
             if (nro_bloque_fisico_nuevo == -1)
             {
+                log_trace(storage_logger, "##%d - write_block: realizando CoW -> nuevo bloque fisico %d", query_id, nro_bloque_fisico_nuevo);
+
                 resultado = STORAGE_ERROR_ESPACIO_INSUFICIENTE;
             }
             else
@@ -806,10 +829,14 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
                     bitarray_clean_bit(g_bitmap, nro_bloque_fisico_nuevo);
                     msync(g_bitmap_data, g_bitmap->size, MS_SYNC);
                     pthread_mutex_unlock(&g_mutex_bitmap);
+                    log_trace(storage_logger, "##%d - write_block: CoW falló, bloque %d liberado", query_id, nro_bloque_fisico_nuevo);
+
                 }
                 else
                 {
                     fclose(f_nuevo);
+                    log_trace(storage_logger, "##%d - write_block: buffer escrito en nuevo bloque fisico %d", query_id, nro_bloque_fisico_nuevo);
+
                     // 2. Actualizar el hard link del bloque lógico para que apunte al nuevo bloque físico
                     unlink(path_bloque_logico);
                     if (link(path_bloque_fisico_nuevo, path_bloque_logico) == -1)
@@ -823,6 +850,8 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
                     {
                         // LOG MINIMO OBLIGATORIO
                         log_info(storage_logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d", query_id, file_name, tag_name, nro_bloque_logico, nro_bloque_fisico_nuevo);
+                        log_trace(storage_logger, "##%d - write_block: hard link actualizado para %s:%s bloque_logico=%d -> bloque_fisico=%d", query_id, file_name, tag_name, nro_bloque_logico, nro_bloque_fisico_nuevo);
+
                         // 3. Actualizar la metadata del archivo
                         t_config *config_metadata = config_create(path_metadata);
                         char **array_bloques = config_get_array_value(config_metadata, "BLOCKS");
@@ -841,12 +870,16 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
 
                     // --- Actualizar el hash para el NUEVO bloque ---
                     actualizar_indice_hash(buffer, nro_bloque_fisico_nuevo);
+                    log_trace(storage_logger, "##%d - write_block: indice hash actualizado para bloque %d", query_id, nro_bloque_fisico_nuevo);
+
                 }
                 free(path_bloque_fisico_nuevo);
             }
         }
         else
         { // Escritura in-place
+            log_trace(storage_logger, "##%d - write_block: escritura in-place en bloque_fisico=%d", query_id, nro_bloque_fisico_actual);
+
             char *path_bloque_fisico_actual_str = string_from_format("%s/physical_blocks/block%04d.dat", punto_montaje, nro_bloque_fisico_actual);
             FILE *f_actual = fopen(path_bloque_fisico_actual_str, "wb");
             if (!f_actual || fwrite(buffer, 1, block_size, f_actual) != block_size)
@@ -861,6 +894,8 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
                 fclose(f_actual);
                 log_debug(storage_logger, "Escritura in-place en bloque físico %d para '%s:%s'.", nro_bloque_fisico_actual, file_name, tag_name);
                 actualizar_indice_hash(buffer, nro_bloque_fisico_actual);
+                log_trace(storage_logger, "##%d - write_block: indice hash actualizado para bloque %d (in-place)", query_id, nro_bloque_fisico_actual);
+
             }
             free(path_bloque_fisico_actual_str);
         }
@@ -874,14 +909,19 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
 
 op_code read_block(const char *file_name, const char *tag_name, int nro_bloque_logico, void **buffer_lectura, int query_id)
 {
+
     op_code resultado;
     // Bloquear mutex del FS para asegurar que la metadata no cambie durante la lectura
     pthread_mutex_lock(&g_mutex_fs);
+
+    log_trace(storage_logger, "##%d - read_block: inicio %s:%s bloque_logico=%d", query_id, file_name, tag_name, nro_bloque_logico);
 
     int nro_bloque_fisico = validar_acceso_a_bloque(file_name, tag_name, nro_bloque_logico, false, &resultado, query_id);
 
     if (resultado == STORAGE_OK)
     {
+        log_trace(storage_logger, "##%d - read_block: bloque_fisico=%d", query_id, nro_bloque_fisico);
+
         char *path_bloque_fisico = string_from_format("%s/physical_blocks/block%04d.dat", punto_montaje, nro_bloque_fisico);
         FILE *f = fopen(path_bloque_fisico, "rb");
         if (f)
@@ -890,12 +930,19 @@ op_code read_block(const char *file_name, const char *tag_name, int nro_bloque_l
             fread(*buffer_lectura, 1, block_size, f);
             fclose(f);
             resultado = STORAGE_OK;
+            log_trace(storage_logger, "##%d - read_block: lectura completada %s:%s bloque_logico=%d -> bloque_fisico=%d", query_id, file_name, tag_name, nro_bloque_logico, nro_bloque_fisico);
+
         }
         else
         {
             resultado = STORAGE_ERROR;
+            log_error(storage_logger, "##%d - read_block: error abriendo bloque fisico %d (%s:%s)", query_id, nro_bloque_fisico, file_name, tag_name);
+
         }
         free(path_bloque_fisico);
+    }
+    else {
+        log_trace(storage_logger, "##%d - read_block: validacion de acceso fallo con codigo %d para %s:%s bloque_logico=%d", query_id, resultado, file_name, tag_name, nro_bloque_logico);
     }
     pthread_mutex_unlock(&g_mutex_fs); // Desbloquear mutex del FS
     return resultado;
@@ -908,6 +955,8 @@ op_code delete_tag(const char *file_name, const char *tag_name, int query_id)
         log_error(storage_logger, "##%d - Intento de borrar archivo protegido initial_file:BASE", query_id);
         return STORAGE_ERROR_DELETE_NO_PERMITIDO;
     }
+
+    log_trace(storage_logger, "##%d - delete_tag: inicio %s:%s", query_id, file_name, tag_name);
 
     // Bloquear FS para acceso a metadata y borrado de directorios
     // Bloquear Bitmap para liberar bloques
@@ -934,8 +983,11 @@ op_code delete_tag(const char *file_name, const char *tag_name, int query_id)
             if (contar_referencias_a_bloque_fisico(nro_bloque_fisico) == 0)
             {
                 bitarray_clean_bit(g_bitmap, nro_bloque_fisico);
+                
                 // LOG MINIMO OBLIGATORIO
                 log_info(storage_logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, nro_bloque_fisico);
+                log_trace(storage_logger, "##%d - delete_tag: bloque_fisico %d liberado", query_id, nro_bloque_fisico);
+
                 log_debug(storage_logger, "Bloque físico %d liberado al eliminar tag.", nro_bloque_fisico);
             }
         }
@@ -1079,12 +1131,23 @@ op_code commit_tag(const char *file_name, const char *tag_name, int query_id)
     if (config_metadata == NULL)
     {
         resultado = STORAGE_ERROR_TAG_INEXISTENTE;
+        // Limpiar y desbloquear antes de salir
+        pthread_mutex_unlock(&g_mutex_fs);
+        free(path_tag);
+        free(path_metadata);
+        free(path_hash_index_file);
+        return resultado;
     }
 
     char *estado = config_get_string_value(config_metadata, "ESTADO");
     if (string_equals_ignore_case(estado, "COMMITED"))
     {
         // Ya está confirmado, no hacer nada.
+        config_destroy(config_metadata);
+        pthread_mutex_unlock(&g_mutex_fs);
+        free(path_tag);
+        free(path_metadata);
+        free(path_hash_index_file);
         return STORAGE_OK;
     }
 
@@ -1096,7 +1159,7 @@ op_code commit_tag(const char *file_name, const char *tag_name, int query_id)
         resultado = STORAGE_ERROR;
     }
 
-    for (int i = 0; array_bloques[i] != NULL; i++)
+    for (int i = 0; array_bloques && array_bloques[i] != NULL; i++)
     {
         int nro_bloque_actual = atoi(array_bloques[i]);
         char *path_bloque_actual = string_from_format("%s/physical_blocks/block%04d.dat", punto_montaje, nro_bloque_actual);
@@ -1106,11 +1169,11 @@ op_code commit_tag(const char *file_name, const char *tag_name, int query_id)
         FILE *f = fopen(path_bloque_actual, "rb");
         if (!f || fread(buffer_lectura, 1, block_size, f) != block_size)
         {
-            log_error(storage_logger, "Error COMMIT: No se pudo leer el bloque físico %d.", nro_bloque_actual);
-            if (f)
-                fclose(f);
+            log_error(storage_logger, "Error COMMIT: leyendo bloque físico %d", nro_bloque_actual);
+            if (f) fclose(f);
             free(path_bloque_actual);
             resultado = STORAGE_ERROR;
+            continue;
         }
         fclose(f);
 
@@ -1121,66 +1184,34 @@ op_code commit_tag(const char *file_name, const char *tag_name, int query_id)
 
         if (dictionary_has_key(g_hash_index, hash_actual))
         {
-            // --- Deduplicación: El contenido ya existe ---
             nro_bloque_existente_ptr = dictionary_get(g_hash_index, hash_actual);
             int nro_bloque_existente = *nro_bloque_existente_ptr;
-
-            pthread_mutex_unlock(&g_mutex_hash_index); // Desbloquear hash index después de leer
-
-            if (nro_bloque_actual != nro_bloque_existente)
+            if (nro_bloque_existente != nro_bloque_actual)
             {
-                // Bloques diferentes, mismo contenido -> Deduplicar
-                char *path_bloque_existente = string_from_format("%s/physical_blocks/block%04d.dat", punto_montaje, nro_bloque_existente);
-                char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, i);
-
-                // Reapuntar hard link
-                unlink(path_bloque_logico);
-                link(path_bloque_existente, path_bloque_logico);
-
-                // LOG MINIMO OBLIGATORIO
-                log_info(storage_logger, "##%d - %s:%s Bloque Lógico %d se reasigna de %d a %d", query_id, file_name, tag_name, i, nro_bloque_actual, nro_bloque_existente);
-
-                // Liberar bloque físico original si ya no tiene referencias
-                if (contar_referencias_a_bloque_fisico(nro_bloque_actual) == 0)
-                {
-                    pthread_mutex_lock(&g_mutex_bitmap);
-                    bitarray_clean_bit(g_bitmap, nro_bloque_actual);
-                    msync(g_bitmap_data, g_bitmap->size, MS_SYNC);
-                    pthread_mutex_unlock(&g_mutex_bitmap);
-                    // LOG MINIMO OBLIGATORIO
-                    log_info(storage_logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, nro_bloque_actual);
-                }
-
-                // Actualizar array en memoria para guardar al final
+                // Hay otro bloque con el mismo hash: deduplicar
                 free(array_bloques[i]);
                 array_bloques[i] = string_itoa(nro_bloque_existente);
-                metadata_modificado = true; // Marcar que hay que guardar
-
-                free(path_bloque_existente);
-                free(path_bloque_logico);
+                metadata_modificado = true;
+                // Ajustes de contadores y bitarray si corresponde (si se liberó) se hacen más abajo
             }
         }
         else
         {
-            // --- Contenido nuevo: agregar al índice de hashes ---
-            int *nro_bloque_ptr = malloc(sizeof(int));
-            *nro_bloque_ptr = nro_bloque_actual;
-            dictionary_put(g_hash_index, strdup(hash_actual), nro_bloque_ptr); // Guardar copia del hash
+            // Nuevo hash: agregar al índice (en memoria y persistir)
+            int *ptr = malloc(sizeof(int));
+            *ptr = nro_bloque_actual;
+            dictionary_put(g_hash_index, strdup(hash_actual), ptr);
 
-            // Persistir en el archivo blocks_hash_index.config
-            FILE *f_hash_index = fopen(path_hash_index_file, "a"); // Abrir en modo append
-            if (f_hash_index)
+            // Persistir en blocks_hash_index.config
+            FILE *f_idx = fopen(path_hash_index_file, "a");
+            if (f_idx)
             {
-                fprintf(f_hash_index, "%s=block%04d\n", hash_actual, nro_bloque_actual);
-                fclose(f_hash_index);
+                fprintf(f_idx, "%s=block%04d\n", hash_actual, nro_bloque_actual);
+                fclose(f_idx);
             }
-            else
-            {
-                log_error(storage_logger, "Error COMMIT: No se pudo abrir %s para persistir hash.", path_hash_index_file);
-                // No necesariamente abortamos, pero el índice no será persistente
-            }
-            pthread_mutex_unlock(&g_mutex_hash_index); // Desbloquear hash index después de escribir
         }
+
+        pthread_mutex_unlock(&g_mutex_hash_index);
 
         free(hash_actual);
         free(path_bloque_actual);

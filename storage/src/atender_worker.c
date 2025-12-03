@@ -57,6 +57,8 @@ void *atender_worker_storage(void *arg)
             int nuevo_tamanio = recibir_entero(fd, storage_logger);
             int query_id = recibir_entero(fd, storage_logger);
 
+            log_debug(storage_logger, "Recibida petición TRUNCATE_FILE desde Worker (fd=%d) con query_id %d ", fd, query_id);
+           
             char *file_name;
             char *tag_name;
             parse_file_tag(file_tag_str, &file_name, &tag_name);
@@ -91,11 +93,13 @@ void *atender_worker_storage(void *arg)
             void *buffer = recibir_buffer(fd, storage_logger, block_size);
             int query_id = recibir_entero(fd, storage_logger);
 
+            log_debug(storage_logger, "Recibida petición WRITE_BLOCK_STORAGE desde Worker (fd=%d) con query_id %d ", fd, query_id);
+
             char *file_name;
             char *tag_name;
             parse_file_tag(file_tag_str, &file_name, &tag_name);
 
-            log_debug(storage_logger, "[FLUSH] Recibida petición WRITE para %s, bloque %d", file_tag_str, nro_bloque_logico);
+            log_debug(storage_logger, "Recibida petición WRITE para %s, bloque %d", file_tag_str, nro_bloque_logico);
             op_code resultado = write_block(file_name, tag_name, nro_bloque_logico, buffer, query_id);
             usleep(retardo_acceso_bloque * 1000);
 
@@ -103,12 +107,12 @@ void *atender_worker_storage(void *arg)
             {
                 // LOG MINIMO OBLIGATORIO
                 log_info(storage_logger, "## %d - Bloque Lógico Escrito %s - Número de Bloque: %d", query_id, file_tag_str, nro_bloque_logico);
-                log_debug(storage_logger, "[FLUSH] Escritura exitosa. Enviando STORAGE_OK a Worker.");
+                log_debug(storage_logger, "Escritura exitosa. Enviando STORAGE_OK a Worker.");
             }
             else
             {
                 // Log de errores específicos
-                log_error(storage_logger, "[FLUSH] Escritura falló. Enviando código de error %d a Worker.", resultado);
+                log_error(storage_logger, "Escritura falló. Enviando código de error %d a Worker.", resultado);
             }
             enviar_operacion(fd, resultado);
 
@@ -124,6 +128,7 @@ void *atender_worker_storage(void *arg)
             char *file_tag_str = recibir_string(fd, storage_logger);
             int nro_bloque_logico = recibir_entero(fd, storage_logger);
             int query_id = recibir_entero(fd, storage_logger);
+            log_debug(storage_logger, "Recibida petición READ_BLOCK_STORAGE desde Worker (fd=%d) con query_id %d ", fd, query_id);
 
             char *file_name;
             char *tag_name;
@@ -153,6 +158,8 @@ void *atender_worker_storage(void *arg)
             char *origen_str = recibir_string(fd, storage_logger);
             char *destino_str = recibir_string(fd, storage_logger);
             int query_id = recibir_entero(fd, storage_logger);
+
+            log_debug(storage_logger, "Recibida petición FILE_TAG desde Worker (fd=%d) con query_id %d ", fd, query_id);
 
             char *origen_file, *origen_tag, *destino_file, *destino_tag;
             parse_file_tag(origen_str, &origen_file, &origen_tag);
@@ -185,6 +192,8 @@ void *atender_worker_storage(void *arg)
             char *file_tag_str = recibir_string(fd, storage_logger);
             int query_id = recibir_entero(fd, storage_logger);
 
+            log_debug(storage_logger, "Recibida petición COMMIT_TAG desde Worker (fd=%d) con query_id %d ", fd, query_id);
+
             char *file_name;
             char *tag_name;
             parse_file_tag(file_tag_str, &file_name, &tag_name);
@@ -208,6 +217,8 @@ void *atender_worker_storage(void *arg)
             char *file_tag_str = recibir_string(fd, storage_logger);
             int query_id = recibir_entero(fd, storage_logger);
 
+            log_debug(storage_logger, "Recibida petición DELETE_TAG desde Worker (fd=%d) con query_id %d ", fd, query_id);
+
             char *file_name;
             char *tag_name;
             parse_file_tag(file_tag_str, &file_name, &tag_name);
@@ -230,6 +241,8 @@ void *atender_worker_storage(void *arg)
         {
             char *file_tag_str = recibir_string(fd, storage_logger);
             int query_id = recibir_entero(fd, storage_logger);
+
+            log_debug(storage_logger, "Recibida petición GET_FILE_INFO desde Worker (fd=%d) con query_id %d ", fd, query_id);
 
             char *file_name;
             char *tag_name;
