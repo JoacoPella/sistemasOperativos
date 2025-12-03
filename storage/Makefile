@@ -29,14 +29,19 @@ SRCS_H += $(shell find src -iname "*.h")
 DEPS = $(foreach SHL,$(SHARED_LIBPATHS),$(SHL:%=%/lib/lib$(notdir $(SHL)).so)) \
 	$(foreach STL,$(STATIC_LIBPATHS),$(STL:%=%/lib/lib$(notdir $(STL)).a))
 
+# --- MEJORA DE RUTAS (Compilación Robusta) ---
+ABS_SHARED_PATHS = $(abspath $(SHARED_LIBPATHS))
+ABS_STATIC_PATHS = $(abspath $(STATIC_LIBPATHS))
+
 # Set header paths to (-I)nclude
-IDIRS += $(addsuffix /src,$(SHARED_LIBPATHS) $(STATIC_LIBPATHS) .) /usr/local/include
+IDIRS += $(addsuffix /src,$(ABS_SHARED_PATHS) $(ABS_STATIC_PATHS) .) /usr/local/include
 
 # Set library paths to (-L)ook
-LIBDIRS = $(addsuffix /lib,$(SHARED_LIBPATHS) $(STATIC_LIBPATHS)) /usr/local/lib
+LIBDIRS = $(addsuffix /lib,$(ABS_SHARED_PATHS) $(ABS_STATIC_PATHS)) /usr/local/lib
 
 # Set shared library paths to be found in runtime (-rpath)
-RUNDIRS = $(SHARED_LIBPATHS:%=$(shell pwd)/%/lib)
+RUNDIRS = $(SHARED_LIBPATHS:%=-Wl,-rpath,'$$ORIGIN/../%/lib')
+# ---------------------------------------------
 
 # Set intermediate objects
 OBJS = $(patsubst src/%.c,obj/%.o,$(SRCS_C))
@@ -58,7 +63,7 @@ TEST_OBJS = $(filter-out $(TEST_EXCLUDE), $(TESTS_C)) $(patsubst src/%.c,obj/%.o
 TEST = bin/$(NAME)_tests
 
 .PHONY: all
-all: debug
+all: update-configs debug
 
 .PHONY: debug
 debug: CFLAGS = $(CDEBUG)
@@ -77,6 +82,12 @@ clean:
 	-rm -rfv $(dir $(TEST) $(OBJS) $(OUT))
 	-for dir in $(SHARED_LIBPATHS) $(STATIC_LIBPATHS); do $(MAKE) -C $$dir clean; done
 
+# --- REGLA PARA ACTUALIZAR RUTAS EN .CONFIG ---
+update-configs:
+	@echo "Actualizando PUNTO_MONTAJE en storage/*.config..."
+	@sed -i "s|PUNTO_MONTAJE=.*|PUNTO_MONTAJE=$(shell pwd)|g" *.config
+# ----------------------------------------------
+
 $(OUT): $(OBJS) | $(dir $(OUT))
 	$(call compile_out)
 
@@ -88,7 +99,8 @@ obj/%.o: src/%.c $(SRCS_H) $(DEPS) | $(dir $(OBJS))
 
 .SECONDEXPANSION:
 $(DEPS): $$(shell find $$(patsubst %lib/,%src/,$$(dir $$@)) -iname "*.c" -or -iname "*.h")
-	$(MAKE) -C $(patsubst %lib/,%,$(dir $@)) 3>&1 1>&2 2>&3 | sed -E 's,(src/)[^ ]+\.(c|h)\:,$(patsubst %lib/,%,$(dir $@))&,' 3>&2 2>&1 1>&3
+	$(MAKE) -C $(patsubst %lib/,%,$(dir $@)) 3>&1 1>&2 2>&3 | \
+	sed -E 's,(src/)[^ ]+\.(c|h)\:,$(patsubst %lib/,%,$(dir $@))&,' 3>&2 2>&1 1>&3
 
 $(sort $(dir $(OUT) $(OBJS))):
 	mkdir -pv $@
