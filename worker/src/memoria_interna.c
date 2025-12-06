@@ -203,7 +203,7 @@ t_marco *obtener_marco_de_pagina(char *file_tag_id, int nro_pagina)
 
     // Actualizar metadatos de la página (para algoritmos de reemplazo)
     tabla->paginas[nro_pagina].bit_uso = true;
-    tabla->paginas[nro_pagina].timestamp_ultimo_uso = time(NULL);
+    tabla->paginas[nro_pagina].timestamp_ultimo_uso = timestamp(NULL);
 
     return &tabla_de_marcos[nro_marco];
 }
@@ -388,7 +388,7 @@ int ejecutar_algoritmo_lru()
 {
     int cant_marcos = tam_memoria / tam_pagina;
     int marco_victima = -1;
-    time_t lru_timestamp = time(NULL);
+    time_t lru_timestamp = MAX_LONG;
 
     for (int i = 0; i < cant_marcos; i++)
     {
@@ -398,7 +398,7 @@ int ejecutar_algoritmo_lru()
             int nro_pagina = tabla_de_marcos[i].nro_pagina_dueña;
             time_t pagina_timestamp = tabla->paginas[nro_pagina].timestamp_ultimo_uso;
 
-            if (pagina_timestamp <= lru_timestamp)
+            if (pagina_timestamp < lru_timestamp)
             {
                 lru_timestamp = pagina_timestamp;
                 marco_victima = i;
