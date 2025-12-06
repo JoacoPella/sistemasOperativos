@@ -249,7 +249,7 @@ static bool gestionar_acceso_paginado(const char* file_tag, int direccion_logica
             tabla->paginas[nro_pagina].bit_modificado = true;
         }
         tabla->paginas[nro_pagina].bit_uso = true;
-        tabla->paginas[nro_pagina].timestamp_ultimo_uso = time(NULL);
+        tabla->paginas[nro_pagina].timestamp_ultimo_uso ++;
 
         bytes_transferidos += bytes_a_copiar;
         dirlogica_actual += bytes_a_copiar;
