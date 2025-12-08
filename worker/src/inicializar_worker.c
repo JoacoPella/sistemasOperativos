@@ -25,6 +25,7 @@ t_query_context *contexto;
 int tam_pagina;
 int fs_size;
 sem_t sem_procesamiento;
+int global_timestamp_counter = 0;
 
 void inicializar_worker(char *archivo_config_path)
 {

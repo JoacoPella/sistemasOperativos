@@ -203,7 +203,7 @@ t_marco *obtener_marco_de_pagina(char *file_tag_id, int nro_pagina)
 
     // Actualizar metadatos de la página (para algoritmos de reemplazo)
     tabla->paginas[nro_pagina].bit_uso = true;
-    tabla->paginas[nro_pagina].timestamp_ultimo_uso ++;
+    tabla->paginas[nro_pagina].timestamp_ultimo_uso++;
 
     return &tabla_de_marcos[nro_marco];
 }
@@ -241,7 +241,8 @@ bool crear_o_actualizar_tabla_paginas(char *file, char *tag, int tamanio)
     int cant_paginas = (tamanio == 0) ? 0 : ((tamanio - 1) / tam_pagina + 1); // Cálculo corregido para 0 y múltiplos
     t_tabla_de_paginas *tabla = crear_tabla_paginas(file, tag, cant_paginas);
 
-    if (tabla != NULL) {
+    if (tabla != NULL)
+    {
         tabla->estado = WORK_IN_PROGRESS; // <-- CAMBIO AQUÍ: Inicializar estado
         return true;
     }
@@ -371,9 +372,9 @@ int manejar_page_fault(const char *file_tag, int nro_pagina, t_tabla_de_paginas 
     tabla->paginas[nro_pagina].nro_marco = nro_marco;
     tabla->paginas[nro_pagina].bit_modificado = false;
     tabla->paginas[nro_pagina].bit_uso = true;
-    tabla->paginas[nro_pagina].timestamp_ultimo_uso ++;
+    tabla->paginas[nro_pagina].timestamp_ultimo_uso = ++global_timestamp_counter;
     pthread_mutex_unlock(&mutex_memoria);
-    
+
     // Log obligatorio
     log_info(worker_logger, "Query %d: - Memoria Add - File: %s - Tag: %s - Pagina: %d - Marco: %d", contexto->query_id, file, tag, nro_pagina, nro_marco);
 
@@ -386,10 +387,10 @@ int manejar_page_fault(const char *file_tag, int nro_pagina, t_tabla_de_paginas 
 
 int ejecutar_algoritmo_lru()
 {
+    pthread_mutex_lock(&mutex_memoria); // Lock para consistencia
     int cant_marcos = tam_memoria / tam_pagina;
     int marco_victima = -1;
-    int lru_timestamp = __LONG_MAX__;
-
+    time_t lru_timestamp = LONG_MAX; // Usa time_t para match con struct
 
     for (int i = 0; i < cant_marcos; i++)
     {
@@ -397,7 +398,7 @@ int ejecutar_algoritmo_lru()
         {
             t_tabla_de_paginas *tabla = (t_tabla_de_paginas *)tabla_de_marcos[i].tabla_dueña;
             int nro_pagina = tabla_de_marcos[i].nro_pagina_dueña;
-            int pagina_timestamp = tabla->paginas[nro_pagina].timestamp_ultimo_uso;
+            time_t pagina_timestamp = tabla->paginas[nro_pagina].timestamp_ultimo_uso;
 
             if (pagina_timestamp < lru_timestamp)
             {
@@ -408,8 +409,9 @@ int ejecutar_algoritmo_lru()
     }
     if (marco_victima != -1)
     {
-        log_info(worker_logger, "[LRU] Marco víctima seleccionado: %d", marco_victima);
+        log_info(worker_logger, "[LRU] Marco víctima seleccionado: %d (timestamp %ld)", marco_victima, (long)lru_timestamp);
     }
+    pthread_mutex_unlock(&mutex_memoria);
     return marco_victima;
 }
 
