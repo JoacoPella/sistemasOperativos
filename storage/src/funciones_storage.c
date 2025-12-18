@@ -958,8 +958,6 @@ op_code delete_tag(const char *file_name, const char *tag_name, int query_id)
 
     log_trace(storage_logger, "##%d - delete_tag: inicio %s:%s", query_id, file_name, tag_name);
 
-    // Bloquear FS para acceso a metadata y borrado de directorios
-    // Bloquear Bitmap para liberar bloques
     pthread_mutex_lock(&g_mutex_fs);
     pthread_mutex_lock(&g_mutex_bitmap);
 
@@ -976,31 +974,38 @@ op_code delete_tag(const char *file_name, const char *tag_name, int query_id)
     {
         char **array_bloques = config_get_array_value(config_metadata, "BLOCKS");
 
-        // Liberar bloques físicos que quedaron sin referencias
         for (int i = 0; array_bloques[i] != NULL; i++)
         {
             int nro_bloque_fisico = atoi(array_bloques[i]);
+            
+            // --- FIX START: Borrar el hard link explícitamente ---
+            char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, i);
+            unlink(path_bloque_logico); // Borramos el enlace lógico primero
+            free(path_bloque_logico);
+            // --- FIX END ---
+
+            // Ahora sí, si era el último, count será 0
             if (contar_referencias_a_bloque_fisico(nro_bloque_fisico) == 0)
             {
                 bitarray_clean_bit(g_bitmap, nro_bloque_fisico);
+                msync(g_bitmap_data, g_bitmap->size, MS_SYNC);
                 
-                // LOG MINIMO OBLIGATORIO
                 log_info(storage_logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, nro_bloque_fisico);
                 log_trace(storage_logger, "##%d - delete_tag: bloque_fisico %d liberado", query_id, nro_bloque_fisico);
-
-                log_debug(storage_logger, "Bloque físico %d liberado al eliminar tag.", nro_bloque_fisico);
             }
         }
 
+        // Ya borramos los bloques lógicos uno por uno, ahora borramos directorios y metadata
         char *comando_borrado = string_from_format("rm -rf %s", path_tag);
         system(comando_borrado);
         free(comando_borrado);
+        
         string_array_destroy(array_bloques);
         config_destroy(config_metadata);
     }
 
-    pthread_mutex_unlock(&g_mutex_bitmap); // Desbloquear bitmap
-    pthread_mutex_unlock(&g_mutex_fs);     // Desbloquear FS
+    pthread_mutex_unlock(&g_mutex_bitmap);
+    pthread_mutex_unlock(&g_mutex_fs);
     free(path_tag);
     free(path_metadata);
     return resultado;
@@ -1189,10 +1194,38 @@ op_code commit_tag(const char *file_name, const char *tag_name, int query_id)
             if (nro_bloque_existente != nro_bloque_actual)
             {
                 // Hay otro bloque con el mismo hash: deduplicar
+                
+                // 1. Borrar el enlace al bloque "viejo"
+                char *path_tag = string_from_format("%s/files/%s/%s", punto_montaje, file_name, tag_name);
+                char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, i);
+                unlink(path_bloque_logico);
+
+                // 2. Verificar si el bloque viejo quedó huérfano y liberarlo en Bitmap
+                pthread_mutex_lock(&g_mutex_bitmap); // Necesario proteger el bitmap
+                if (contar_referencias_a_bloque_fisico(nro_bloque_actual) == 0)
+                {
+                    bitarray_clean_bit(g_bitmap, nro_bloque_actual);
+                    msync(g_bitmap_data, g_bitmap->size, MS_SYNC);
+                    log_info(storage_logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, nro_bloque_actual);
+                }
+                pthread_mutex_unlock(&g_mutex_bitmap);
+
+                // 3. Crear el enlace al bloque "existente" (el que ya tenía el hash)
+                char *path_bloque_existente = string_from_format("%s/physical_blocks/block%04d.dat", punto_montaje, nro_bloque_existente);
+                link(path_bloque_existente, path_bloque_logico);
+                
+                // Log obligatorio de deduplicación
+                log_info(storage_logger, "##%d - Deduplicación de Bloque - %s:%s Bloque Lógico %d se reasigna de %d a %d", 
+                         query_id, file_name, tag_name, i, nro_bloque_actual, nro_bloque_existente);
+
+                free(path_bloque_logico);
+                free(path_tag);
+                free(path_bloque_existente);
+
+                // 4. Actualizar metadata en memoria
                 free(array_bloques[i]);
                 array_bloques[i] = string_itoa(nro_bloque_existente);
                 metadata_modificado = true;
-                // Ajustes de contadores y bitarray si corresponde (si se liberó) se hacen más abajo
             }
         }
         else
