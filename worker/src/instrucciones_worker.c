@@ -47,8 +47,11 @@ static bool manejar_respuesta_storage(const char *operacion_str, const char *fil
     // Si hay error, loguear y notificar al master
     switch (respuesta)
     {
-    case STORAGE_ERROR_FILE_PREEXISTENTE:
-        log_error(worker_logger, "## Query %d: Error en %s - El File:Tag '%s' ya existe.", contexto->query_id, operacion_str, file_tag_1);
+    case STORAGE_ERROR_FILE_PREEXISTENTE:   
+        if (string_equals_ignore_case((char *)operacion_str, "TAG"))
+            log_error(worker_logger, "## Query %d: Error en %s - El File:Tag destino '%s' ya existe.", contexto->query_id, operacion_str, file_tag_2);
+        else
+            log_error(worker_logger, "## Query %d: Error en %s - El File:Tag '%s' ya existe.", contexto->query_id, operacion_str, file_tag_1);
         break;
     case STORAGE_ERROR_TAG_INEXISTENTE:
         log_error(worker_logger, "## Query %d: Error en %s - El File:Tag '%s' no existe.", contexto->query_id, operacion_str, file_tag_1);
@@ -181,8 +184,8 @@ static void *traducir_direccion_logica(const char *file_tag, t_tabla_de_paginas 
 
     if (nro_pagina >= tabla->cant_paginas)
     {
-        log_error(worker_logger, "## Query %d: Segmentation Fault. Dirección lógica %d fuera de los límites del archivo '%s'.", contexto->query_id, direccion_logica, file_tag);
-        return NULL;
+        log_error(worker_logger, " Query %d:Acceso fuera de límite. Dirección lógica %d fuera de los límites del archivo '%s'.", contexto->query_id, direccion_logica, file_tag);
+        return NULL; 
     }
 
     if (!tabla->paginas[nro_pagina].bit_presencia)
@@ -478,8 +481,47 @@ bool execute_tag(char **params, int param_count)
     // 2. Esperar respuesta de Storage
     if (manejar_respuesta_storage("TAG", origen_file_tag, destino_file_tag))
     {
-        // Nota: No es necesario crear una tabla de páginas aquí. Se creará si se
-        // realiza un TRUNCATE, o sus páginas se cargarán bajo demanda con READ/WRITE.
+        // Crear la tabla de páginas para el nuevo tag
+        char *destino_file, *destino_tag;
+        parse_file_tag(destino_file_tag, &destino_file, &destino_tag);
+        
+        enviar_operacion(fd_conexion_storage, GET_FILE_INFO);
+        enviar_string(fd_conexion_storage, worker_logger, destino_file_tag);
+        enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
+        
+        op_code respuesta = recibir_operacion(fd_conexion_storage);
+        if (respuesta == STORAGE_OK)
+        {
+            int tamanio_destino = recibir_entero(fd_conexion_storage, worker_logger);
+            char *estado_str = recibir_string(fd_conexion_storage, worker_logger);
+            
+            // Crear la tabla de páginas con la información recibida
+            crear_o_actualizar_tabla_paginas(destino_file, destino_tag, tamanio_destino);
+            t_tabla_de_paginas *tabla_nueva = obtener_tabla_paginas(destino_file, destino_tag);
+            
+            if (tabla_nueva != NULL)
+            {
+                if (string_equals_ignore_case(estado_str, "COMMITED"))
+                {
+                    tabla_nueva->estado = COMMITED;
+                }
+                else
+                {
+                    tabla_nueva->estado = WORK_IN_PROGRESS;
+                }
+                log_debug(worker_logger, "Tabla de páginas creada para %s (tamaño: %d, estado: %s)", destino_file_tag, tamanio_destino, estado_str);
+            }
+            free(estado_str);
+        }
+        else
+        {
+            log_error(worker_logger, "## Query %d: Error al obtener información del archivo destino %s para TAG.", contexto->query_id, destino_file_tag);
+            free(destino_file);
+            free(destino_tag);
+            return false;
+        }
+        free(destino_file);
+        free(destino_tag);
     }
     else
         return false;

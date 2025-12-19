@@ -11,7 +11,8 @@ void run_query_cycle()
 
         char *linea_para_log = strdup(linea);
         char *opcode_str_log = strtok(linea_para_log, " ");
-        log_info(worker_logger, "## Query %d: FETCH Program Counter: %d %s", contexto->query_id, contexto->pc, opcode_str_log);
+        // LOG MINIMO
+        log_info(worker_logger, "## Query %d: FETCH - Program Counter: %d - %s", contexto->query_id, contexto->pc, opcode_str_log);
         free(linea_para_log);
 
         // Parsear y ejecutar
@@ -30,10 +31,10 @@ void run_query_cycle()
         
         if (!exito || opcode == END_OP) break;
         
-        // --- Instrucción Realizada ---
         linea_para_log = strdup(linea);
         opcode_str_log = strtok(linea_para_log, " ");
-        log_info(worker_logger, "## Query %d: Instrucción realizada: %s", contexto->query_id, opcode_str_log);
+        // LOG MINIMO
+        log_info(worker_logger, "## Query %d: - Instrucción realizada: %s", contexto->query_id, opcode_str_log);
         free(linea_para_log);
 
         contexto->pc++;

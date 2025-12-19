@@ -102,6 +102,11 @@ void destruir_tabla_paginas(t_tabla_de_paginas *tabla)
                 sscanf(tabla->file_tag_id, "%255[^:]:%255s", file, tag);
                 // LOG MINIMO OBLIGATORIO
                 log_info(worker_logger, "Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s", contexto->query_id, nro_marco, file, tag);
+                // LOG MINIMO OBLIGATORIO 
+                if (contexto != NULL)
+                    log_info(worker_logger, "Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s", contexto->query_id, nro_marco, file, tag);
+                else
+                    log_info(worker_logger, "Se libera el Marco: %d perteneciente al - File: %s - Tag: %s", nro_marco, file, tag);
                 liberar_marco(nro_marco);
             }
         }
@@ -186,16 +191,37 @@ void ocupar_marco(int nro_marco, t_tabla_de_paginas *tabla, int nro_pagina, cons
     tabla_de_marcos[nro_marco].nro_pagina_dueña = nro_pagina;
     pthread_mutex_unlock(&mutex_memoria);
 
-    log_info(worker_logger, "Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s", contexto->query_id, nro_marco, nro_pagina, (char *)file, (char *)tag);
+    // LOG MINIMO: Asignar Marco (verificar contexto)
+    if (contexto != NULL)
+        log_info(worker_logger, "Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s", contexto->query_id, nro_marco, nro_pagina, (char *)file, (char *)tag);
+    else
+        log_info(worker_logger, "Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s", nro_marco, nro_pagina, (char *)file, (char *)tag);
 }
 
 t_marco *obtener_marco_de_pagina(char *file_tag_id, int nro_pagina)
 {
-    t_tabla_de_paginas *tabla = dictionary_get(tabla_paginas_global, file_tag_id);
+    t_tabla_de_paginas *tabla = NULL;
+    if (tabla_paginas_global != NULL)
+        tabla = dictionary_get(tabla_paginas_global, file_tag_id);
+
+    if (tabla == NULL) {
+        log_error(worker_logger, "Error interno: No existe tabla de páginas para %s al intentar obtener marco.", file_tag_id);
+        return NULL;
+    }
+    if (nro_pagina < 0 || nro_pagina >= tabla->cant_paginas) {
+        log_error(worker_logger, "Error interno: índice de página fuera de rango (%d) para %s (cant=%d).", nro_pagina, file_tag_id, tabla->cant_paginas);
+        return NULL;
+    }
 
     if (!tabla->paginas[nro_pagina].bit_presencia)
     {
-        log_info(worker_logger, "[WORKER-MEM] Página %d no está en memoria", nro_pagina);
+        // Mensaje mínimo requerido: Memoria Miss
+        char file[256], tag[256];
+        sscanf(file_tag_id, "%255[^:]:%255s", file, tag);
+        if (contexto != NULL)
+            log_info(worker_logger, "Query %d: - Memoria Miss - File: %s - Tag: %s - Pagina: %d", contexto->query_id, file, tag, nro_pagina);
+        else
+            log_info(worker_logger, "- Memoria Miss - File: %s - Tag: %s - Pagina: %d", file, tag, nro_pagina);
         return NULL;
     }
 
@@ -266,11 +292,23 @@ bool escribir_victima_a_storage(int nro_marco)
         log_info(worker_logger, "La víctima (Marco %d, Página %d de %s) está modificada. Escribiendo a Storage...", nro_marco, pagina_victima_idx, tabla_victima->file_tag_id);
         void *datos_victima = espacio_memoria_principal + (nro_marco * tam_pagina);
 
+        // Log mínimo: acción ESCRIBIR en memoria física (dirección y valor representativo)
+        uint32_t valor_repr = 0;
+        if (tam_pagina >= (int)sizeof(uint32_t)) memcpy(&valor_repr, datos_victima, sizeof(uint32_t));
+        if (contexto != NULL)
+            log_info(worker_logger, "Query %d: Acción: ESCRIBIR - Dirección Física: %ld - Valor: 0x%08x", contexto->query_id, (long)(datos_victima - espacio_memoria_principal), valor_repr);
+        else
+            log_info(worker_logger, "Acción: ESCRIBIR - Dirección Física: %ld - Valor: 0x%08x", (long)(datos_victima - espacio_memoria_principal), valor_repr);
+
         enviar_operacion(fd_conexion_storage, WRITE_BLOCK_STORAGE);
         enviar_string(fd_conexion_storage, worker_logger, (char *)tabla_victima->file_tag_id);
         enviar_entero(fd_conexion_storage, worker_logger, pagina_victima_idx);
         enviar_buffer(fd_conexion_storage, worker_logger, datos_victima, tam_pagina);
-        enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
+        // enviar query_id solo si contexto existe
+        if (contexto != NULL)
+            enviar_entero(fd_conexion_storage, worker_logger, contexto->query_id);
+        else
+            enviar_entero(fd_conexion_storage, worker_logger, -1);
 
         if (recibir_operacion(fd_conexion_storage) != STORAGE_OK)
         {

@@ -1036,30 +1036,81 @@ op_code tag_file(const char *origen_file, const char *origen_tag, const char *de
     {
         log_error(storage_logger, "Error TAG: El origen '%s:%s' no existe.", origen_file, origen_tag);
         resultado = STORAGE_ERROR_TAG_INEXISTENTE;
+        // Liberar y retornar inmediatamente
+        pthread_mutex_unlock(&g_mutex_fs);
+        free(path_origen);
+        free(path_metadata_origen);
+        free(path_destino_file);
+        free(path_destino);
+        free(path_metadata_destino);
+        free(path_logical_destino);
+        return resultado;
     }
+    
     if (stat(path_destino, &st_destino) == 0)
     {
         log_error(storage_logger, "Error TAG: El destino '%s:%s' ya existe.", destino_file, destino_tag);
         resultado = STORAGE_ERROR_FILE_PREEXISTENTE;
+        // Liberar y retornar inmediatamente
+        pthread_mutex_unlock(&g_mutex_fs);
+        free(path_origen);
+        free(path_metadata_origen);
+        free(path_destino_file);
+        free(path_destino);
+        free(path_metadata_destino);
+        free(path_logical_destino);
+        return resultado;
     }
+    
     metadata_origen = config_create(path_metadata_origen);
     if (metadata_origen == NULL)
     {
         log_error(storage_logger, "Error TAG: No se pudo leer el metadata origen '%s'", path_metadata_origen);
         resultado = STORAGE_ERROR;
+        // Liberar y retornar inmediatamente
+        pthread_mutex_unlock(&g_mutex_fs);
+        free(path_origen);
+        free(path_metadata_origen);
+        free(path_destino_file);
+        free(path_destino);
+        free(path_metadata_destino);
+        free(path_logical_destino);
+        return resultado;
     }
 
     // --- 3. Crear Directorios Destino ---
     mkdir(path_destino_file, 0777); // Crear dir del file destino (seguro si existe)
-    if (mkdir(path_destino, 0777) == -1)
+    if (mkdir(path_destino, 0777) == -1 && errno != EEXIST)
     {
         log_error(storage_logger, "Error TAG: No se pudo crear el directorio destino '%s' (%s)", path_destino, strerror(errno));
         resultado = STORAGE_ERROR;
+        // Liberar y retornar
+        if (metadata_origen)
+            config_destroy(metadata_origen);
+        pthread_mutex_unlock(&g_mutex_fs);
+        free(path_origen);
+        free(path_metadata_origen);
+        free(path_destino_file);
+        free(path_destino);
+        free(path_metadata_destino);
+        free(path_logical_destino);
+        return resultado;
     }
-    if (mkdir(path_logical_destino, 0777) == -1)
+    if (mkdir(path_logical_destino, 0777) == -1 && errno != EEXIST)
     {
         log_error(storage_logger, "Error TAG: No se pudo crear el directorio logical_blocks destino '%s' (%s)", path_logical_destino, strerror(errno));
         resultado = STORAGE_ERROR;
+        // Liberar y retornar
+        if (metadata_origen)
+            config_destroy(metadata_origen);
+        pthread_mutex_unlock(&g_mutex_fs);
+        free(path_origen);
+        free(path_metadata_origen);
+        free(path_destino_file);
+        free(path_destino);
+        free(path_metadata_destino);
+        free(path_logical_destino);
+        return resultado;
     }
 
     // --- 4. Copiar Metadata (Versión C, sin system("cp")) ---
