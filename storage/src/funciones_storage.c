@@ -315,6 +315,22 @@ static void formatear_filesystem(const char *punto_montaje, int fs_size, int blo
     memset(contenido_inicial, '0', block_size);
     size_t written = fwrite(contenido_inicial, 1, block_size, f_bloque_cero);
     fclose(f_bloque_cero);
+
+    char *hash_bloque_0 = crypto_md5(contenido_inicial, block_size);
+    pthread_mutex_lock(&g_mutex_hash_index);
+    int *ptr_bloque_0 = malloc(sizeof(int));
+    *ptr_bloque_0 = 0;
+    dictionary_put(g_hash_index, strdup(hash_bloque_0), ptr_bloque_0);
+    pthread_mutex_unlock(&g_mutex_hash_index);
+
+    char *path_hash_index = string_from_format("%s/blocks_hash_index.config", punto_montaje);
+    FILE *f_hash_idx = fopen(path_hash_index, "a");
+    if (f_hash_idx) {
+        fprintf(f_hash_idx, "%s=block0000\n", hash_bloque_0);
+        fclose(f_hash_idx);
+    }
+    free(path_hash_index);
+    free(hash_bloque_0);
     free(contenido_inicial);
 
     if (written != block_size)
@@ -795,22 +811,23 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
         char *path_metadata = string_from_format("%s/metadata.config", path_tag);
         char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, nro_bloque_logico);
 
+        // CORRECCIÓN: No invalidamos hash aquí globalmente. Solo si es in-place (else).
 
-        // Antes de escribir, invalidamos cualquier hash existente para este bloque físico
-        log_trace(storage_logger, "##%d - write_block: invalidando hash previo del bloque fisico %d", query_id, nro_bloque_fisico_actual);
-        invalidar_entrada_hash(nro_bloque_fisico_actual);
-        log_trace(storage_logger, "##%d - write_block: hash invalidado (si existía) para bloque %d", query_id, nro_bloque_fisico_actual);
-
-        // Chequeo de Copy-on-Write (CoW)
-        if (contar_referencias_a_bloque_fisico(nro_bloque_fisico_actual) > 0)
+        // CORRECCIÓN: Usamos > 1. Si es > 0, siempre copia aunque sea el único dueño.
+        // Si st_nlink es 2 (físico + 1 lógico), contar_referencias devuelve 1. 
+        // 1 > 1 es Falso -> va al else (in-place). Correcto.
+        // Si st_nlink es 3 (físico + 2 lógicos), contar_referencias devuelve 2.
+        // 2 > 1 es Verdadero -> hace CoW. Correcto.
+        if (contar_referencias_a_bloque_fisico(nro_bloque_fisico_actual) > 1)
         {
-            log_trace(storage_logger, "##%d - write_block: CoW requerido (referencias > 0) para bloque fisico %d", query_id, nro_bloque_fisico_actual);
-
+            log_trace(storage_logger, "##%d - write_block: CoW requerido (referencias > 1) para bloque fisico %d", query_id, nro_bloque_fisico_actual);
+            
+            // CORRECCIÓN: Eliminada la doble declaración de int
             int nro_bloque_fisico_nuevo = buscar_bloque_libre(query_id);
+            
             if (nro_bloque_fisico_nuevo == -1)
             {
-                log_trace(storage_logger, "##%d - write_block: realizando CoW -> nuevo bloque fisico %d", query_id, nro_bloque_fisico_nuevo);
-
+                log_trace(storage_logger, "##%d - write_block: realizando CoW -> FALLO espacio insuficiente", query_id);
                 resultado = STORAGE_ERROR_ESPACIO_INSUFICIENTE;
             }
             else
@@ -821,16 +838,16 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
                 if (!f_nuevo || fwrite(buffer, 1, block_size, f_nuevo) != block_size)
                 {
                     log_error(storage_logger, "Error de CoW: No se pudo escribir en el nuevo bloque físico %d", nro_bloque_fisico_nuevo);
-                    if (f_nuevo)
-                        fclose(f_nuevo);
+                    if (f_nuevo) fclose(f_nuevo);
                     resultado = STORAGE_ERROR;
+                    
                     // Liberar el bloque que no pudimos usar
                     pthread_mutex_lock(&g_mutex_bitmap);
                     bitarray_clean_bit(g_bitmap, nro_bloque_fisico_nuevo);
                     msync(g_bitmap_data, g_bitmap->size, MS_SYNC);
                     pthread_mutex_unlock(&g_mutex_bitmap);
+                    
                     log_trace(storage_logger, "##%d - write_block: CoW falló, bloque %d liberado", query_id, nro_bloque_fisico_nuevo);
-
                 }
                 else
                 {
@@ -838,10 +855,10 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
                     log_trace(storage_logger, "##%d - write_block: buffer escrito en nuevo bloque fisico %d", query_id, nro_bloque_fisico_nuevo);
 
                     // 2. Actualizar el hard link del bloque lógico para que apunte al nuevo bloque físico
-                    unlink(path_bloque_logico);
-                    if (link(path_bloque_fisico_nuevo, path_bloque_logico) == -1)
+                    unlink(path_bloque_logico); // Borramos enlace al viejo
+                    
+                    if (link(path_bloque_fisico_nuevo, path_bloque_logico) == -1) // Creamos enlace al nuevo
                     {
-                        // LOG MINIMO OBLIGATORIO (implícito, se loguea el borrado)
                         log_info(storage_logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d", query_id, file_name, tag_name, nro_bloque_logico, nro_bloque_fisico_actual);
                         log_error(storage_logger, "Error de CoW: No se pudo relinkear el bloque lógico %d al nuevo bloque físico %d", nro_bloque_logico, nro_bloque_fisico_nuevo);
                         resultado = STORAGE_ERROR;
@@ -871,13 +888,18 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
                     // --- Actualizar el hash para el NUEVO bloque ---
                     actualizar_indice_hash(buffer, nro_bloque_fisico_nuevo);
                     log_trace(storage_logger, "##%d - write_block: indice hash actualizado para bloque %d", query_id, nro_bloque_fisico_nuevo);
-
                 }
                 free(path_bloque_fisico_nuevo);
             }
         }
         else
-        { // Escritura in-place
+        { 
+            // --- Escritura in-place (Soy el único dueño) ---
+            
+            // CORRECCIÓN: Aquí es donde debemos invalidar el hash viejo, porque lo vamos a pisar.
+            log_trace(storage_logger, "##%d - write_block: invalidando hash previo del bloque %d (In-Place)", query_id, nro_bloque_fisico_actual);
+            invalidar_entrada_hash(nro_bloque_fisico_actual);
+
             log_trace(storage_logger, "##%d - write_block: escritura in-place en bloque_fisico=%d", query_id, nro_bloque_fisico_actual);
 
             char *path_bloque_fisico_actual_str = string_from_format("%s/physical_blocks/block%04d.dat", punto_montaje, nro_bloque_fisico_actual);
@@ -885,17 +907,17 @@ op_code write_block(const char *file_name, const char *tag_name, int nro_bloque_
             if (!f_actual || fwrite(buffer, 1, block_size, f_actual) != block_size)
             {
                 log_error(storage_logger, "Error de escritura in-place en bloque físico %d", nro_bloque_fisico_actual);
-                if (f_actual)
-                    fclose(f_actual);
+                if (f_actual) fclose(f_actual);
                 resultado = STORAGE_ERROR;
             }
             else
             {
                 fclose(f_actual);
                 log_debug(storage_logger, "Escritura in-place en bloque físico %d para '%s:%s'.", nro_bloque_fisico_actual, file_name, tag_name);
+                
+                // Actualizamos hash del bloque actual con el nuevo contenido
                 actualizar_indice_hash(buffer, nro_bloque_fisico_actual);
                 log_trace(storage_logger, "##%d - write_block: indice hash actualizado para bloque %d (in-place)", query_id, nro_bloque_fisico_actual);
-
             }
             free(path_bloque_fisico_actual_str);
         }
